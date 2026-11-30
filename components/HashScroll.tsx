@@ -1,29 +1,28 @@
 "use client";
 
 import { useEffect } from "react";
+import { scrollToTarget } from "@/lib/cine/scroll";
 
-function scrollToHash() {
+function scrollToHash(immediate = false) {
   const id = decodeURIComponent(window.location.hash.replace(/^#/, ""));
   if (!id) return;
   const el = document.getElementById(id);
   if (!el) return;
-  const header = document.getElementById("header");
-  const offset = header?.offsetHeight ?? 72;
-  const top = el.getBoundingClientRect().top + window.scrollY - offset;
-  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  scrollToTarget(el, immediate);
 }
 
 export default function HashScroll() {
   useEffect(() => {
-    const first = window.setTimeout(scrollToHash, 50);
-    const retry = window.setTimeout(scrollToHash, 280);
-    window.addEventListener("hashchange", scrollToHash);
-    window.addEventListener("popstate", scrollToHash);
+    const first = window.setTimeout(() => scrollToHash(true), 60);
+    const retry = window.setTimeout(() => scrollToHash(true), 400);
+    const onHash = () => scrollToHash();
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHash);
     return () => {
       window.clearTimeout(first);
       window.clearTimeout(retry);
-      window.removeEventListener("hashchange", scrollToHash);
-      window.removeEventListener("popstate", scrollToHash);
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onHash);
     };
   }, []);
 

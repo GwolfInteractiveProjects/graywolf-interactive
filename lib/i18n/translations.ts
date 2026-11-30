@@ -1,6 +1,7 @@
 /* Auto-extracted from legacy i18n.js */
 import { serviceCopy } from "./serviceCopy";
 import { projectChrome } from "./projectChrome";
+import { cineCopy } from "./cineCopy";
 
 export const STORAGE_KEY = "gw-lang";
 export const SUPPORTED = ["tr", "en", "de", "es"] as const;
@@ -920,8 +921,8 @@ const baseTranslations: Record<Lang, Record<string, string>> = {
   };
 
 export const translations: Record<Lang, Record<string, string>> = {
-  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr },
-  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en },
-  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de },
-  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es },
+  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr, ...cineCopy.tr },
+  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en, ...cineCopy.en },
+  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de, ...cineCopy.de },
+  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es, ...cineCopy.es },
 };

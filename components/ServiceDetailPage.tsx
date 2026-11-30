@@ -1,152 +1,135 @@
 "use client";
 
-import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import SiteEffects from "@/components/effects/SiteEffects";
-import HashScroll from "@/components/HashScroll";
+import PageShell from "@/components/cine/PageShell";
+import PageHero from "@/components/cine/PageHero";
+import CtaBand from "@/components/cine/CtaBand";
+import Edge from "@/components/cine/Edge";
 import ServiceIcon from "@/components/ServiceIcon";
-import type { ServicePageDef } from "@/lib/services";
+import { useI18n } from "@/components/providers/I18nProvider";
+import { SERVICE_PAGES, type ServicePageDef } from "@/lib/services";
 
-export default function ServiceDetailPage({
-  service,
-}: {
-  service: ServicePageDef;
-}) {
+const ORDER = ["saas", "mobil-uygulama", "mobil-oyun", "web-gelistirme"];
+
+export default function ServiceDetailPage({ service }: { service: ServicePageDef }) {
+  const { t } = useI18n();
+  const idx = ORDER.indexOf(service.slug);
+  const nextSlug = ORDER[(idx + 1) % ORDER.length];
+  const next = SERVICE_PAGES[nextSlug];
+
   return (
-    <div
-      className="page-detail"
-      data-i18n-title={service.titleKey}
-      data-i18n-desc={service.descKey}
-    >
-      <div className="bg-grid" aria-hidden="true" />
-      <div className="bg-glow" aria-hidden="true" />
+    <PageShell titleKey={service.titleKey} descKey={service.descKey}>
+      <PageHero
+        back={{ href: "/hizmetler", text: t("common.backServices") }}
+        label={t("common.service")}
+        title={t(service.headingKey)}
+        lead={t(service.leadKey)}
+        cover={service.coverSrc}
+        coverAlt={t(service.coverAltKey)}
+      />
 
-      <Header variant="detail" activeNav="hizmetler" />
+      <section className="dt-prose" data-theme="light">
+        <Edge tone="paper" />
+        <div className="cine-wrap dt-prose__grid">
+          <p className="cine-label mono">
+            <span className="cine-label__num">01</span> {t("common.whatWeBuild")}
+          </p>
+          <p className="dt-prose__big" data-reveal>
+            {t(service.bodyKey)}
+          </p>
+          <p className="dt-prose__small" data-reveal>
+            {t(service.body2Key)}
+          </p>
+        </div>
+      </section>
 
-      <main>
-        <article className="detail detail--service">
-          <div className="detail-hero">
-            <div className="container">
-              <Link
-                href="/hizmetler"
-                className="back-link reveal"
-                data-i18n="common.backServices"
-              >
-                ← Hizmetlerimiz
-              </Link>
-              <p className="detail-eyebrow reveal" data-i18n="common.service">
-                Hizmet
-              </p>
-              <h1 className="detail-title reveal" data-i18n={service.headingKey} />
-              <p className="detail-lead reveal" data-i18n={service.leadKey} />
-            </div>
-            <div className="detail-cover reveal">
-              <img
-                src={service.coverSrc}
-                data-i18n-alt={service.coverAltKey}
-                alt=""
-                width={1280}
-                height={720}
-              />
-            </div>
-          </div>
-
-          <div className="container detail-body">
-            <div className="detail-prose">
-              <section className="detail-block reveal">
-                <h2 data-i18n="common.whatWeBuild">Ne inşa ediyoruz?</h2>
-                <p data-i18n={service.bodyKey} />
-                <p data-i18n={service.body2Key} />
-              </section>
-            </div>
-
-            <section className="offer-section">
-              <header className="offer-section-head reveal">
-                <p className="detail-eyebrow" data-i18n="common.offersKicker">
-                  Kapsam
-                </p>
-                <h2 data-i18n={service.offersTitleKey} />
-              </header>
-              <div className="offer-grid">
-                {service.offers.map((offer, index) => (
-                  <article
-                    className="offer-card reveal"
-                    id={offer.id}
-                    key={offer.id}
-                  >
-                    <div className="offer-card-top">
-                      <ServiceIcon name={offer.icon} />
-                      <span className="offer-index">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                    </div>
-                    <h3 data-i18n={offer.titleKey} />
-                    <p data-i18n={offer.bodyKey} />
-                    <p className="offer-get" data-i18n="common.youGet">
-                      Pakette ne var
-                    </p>
-                    <ul className="check-list">
-                      {offer.itemKeys.map((key) => (
-                        <li key={key} data-i18n={key} />
-                      ))}
-                    </ul>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <section className="how-section reveal">
-              <h2 data-i18n={service.howTitleKey} />
-              <ol className="how-grid">
-                {service.how.map((step, index) => (
-                  <li className="how-card" key={step.titleKey}>
-                    <span className="how-index">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <h3 data-i18n={step.titleKey} />
-                    <p data-i18n={step.bodyKey} />
-                  </li>
-                ))}
-              </ol>
-            </section>
-
-            <div className="detail-prose">
-              <section className="detail-block reveal">
-                <h2 data-i18n="common.techStack">Teknoloji yığını</h2>
-                <ul className="tech-list">
-                  {service.techItems.map((item) => (
-                    <li key={item}>{item}</li>
+      <section className="dt-offers" data-theme="dark">
+        <Edge tone="ink" />
+        <div className="cine-wrap">
+          <header className="cine-shead">
+            <p className="cine-label mono">
+              <span className="cine-label__num">02</span> {t("common.offersKicker")}
+            </p>
+            <h2 className="cine-h2">{t(service.offersTitleKey)}</h2>
+          </header>
+          <div className="dt-offers__grid">
+            {service.offers.map((offer, i) => (
+              <article className="dt-offer" id={offer.id} key={offer.id} data-reveal>
+                <div className="dt-offer__top">
+                  <span className="dt-offer__icon">
+                    <ServiceIcon name={offer.icon} />
+                  </span>
+                  <span className="mono">{String(i + 1).padStart(2, "0")}</span>
+                </div>
+                <h3 className="dt-offer__title">{t(offer.titleKey)}</h3>
+                <p className="dt-offer__body">{t(offer.bodyKey)}</p>
+                <p className="mono dt-offer__get">{t("common.youGet")}</p>
+                <ul className="dt-list">
+                  {offer.itemKeys.map((key) => (
+                    <li key={key}>{t(key)}</li>
                   ))}
                 </ul>
-              </section>
-              <section className="detail-block reveal">
-                <h2 data-i18n="common.outcomes">Çıktılar</h2>
-                <ul className="check-list">
-                  {service.outcomeKeys.map((key) => (
-                    <li key={key} data-i18n={key} />
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <div className="detail-cta reveal">
-              <p data-i18n={service.ctaKey} />
-              <a
-                href={`/?topic=${service.topic}#iletisim`}
-                className="btn btn-primary"
-                data-i18n="common.contactCta"
-              >
-                İletişime geçin
-              </a>
-            </div>
+              </article>
+            ))}
           </div>
-        </article>
-      </main>
+        </div>
+      </section>
 
-      <Footer variant="detail" />
-      <SiteEffects isDetailPage />
-      <HashScroll />
-    </div>
+      <section className="dt-how" data-theme="light">
+        <Edge tone="paper" />
+        <div className="cine-wrap">
+          <header className="cine-shead">
+            <p className="cine-label mono">
+              <span className="cine-label__num">03</span> {t("cine.process.label")}
+            </p>
+            <h2 className="cine-h2">{t(service.howTitleKey)}</h2>
+          </header>
+          <ol className="dt-how__list">
+            {service.how.map((step, i) => (
+              <li key={step.titleKey} className="dt-how__item" data-reveal>
+                <span className="dt-how__num">{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{t(step.titleKey)}</h3>
+                  <p>{t(step.bodyKey)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="dt-stack" data-theme="dark">
+        <Edge tone="ink" />
+        <div className="cine-wrap dt-stack__grid">
+          <div data-reveal>
+            <p className="cine-label mono">
+              <span className="cine-label__num">04</span> {t("common.techStack")}
+            </p>
+            <ul className="dt-tags">
+              {service.techItems.map((item) => (
+                <li key={item} className="mono">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div data-reveal>
+            <p className="cine-label mono">
+              <span className="cine-label__num">05</span> {t("common.outcomes")}
+            </p>
+            <ul className="dt-list dt-list--big">
+              {service.outcomeKeys.map((key) => (
+                <li key={key}>{t(key)}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <CtaBand
+        text={t(service.ctaKey)}
+        href={`/?topic=${service.topic}#iletisim`}
+        next={next ? { href: `/hizmetler/${next.slug}`, label: t(next.headingKey) } : undefined}
+      />
+    </PageShell>
   );
 }

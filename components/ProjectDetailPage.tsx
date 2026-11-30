@@ -1,146 +1,133 @@
 "use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import SiteEffects from "@/components/effects/SiteEffects";
+import PageShell from "@/components/cine/PageShell";
+import PageHero from "@/components/cine/PageHero";
+import CtaBand from "@/components/cine/CtaBand";
+import Edge from "@/components/cine/Edge";
 import { useI18n } from "@/components/providers/I18nProvider";
-import {
-  pickList,
-  pickText,
-  storyParagraphs,
-  type Project,
-} from "@/lib/projectLocale";
+import { pickList, pickText, storyParagraphs, type Project } from "@/lib/projectLocale";
 
-export default function ProjectDetailPage({ project }: { project: Project }) {
+export default function ProjectDetailPage({
+  project,
+  next,
+}: {
+  project: Project;
+  next?: { href: string; title: Project["title"] } | null;
+}) {
   const { lang, t } = useI18n();
   const title = pickText(project.title, lang);
   const lead = pickText(project.lead, lang);
   const summary = pickText(project.summary, lang);
   const process = pickText(project.process, lang);
-  const story = pickText(project.story, lang);
+  const story = storyParagraphs(pickText(project.story, lang));
   const cta = pickText(project.cta, lang);
   const tag = pickText(project.tag, lang);
   const highlights = pickList(project.highlights, lang);
   const desc = pickText(project.metaDesc, lang);
 
-  useEffect(() => {
-    document.title = `${title} | G-Wolf Interactive`;
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta && desc) meta.setAttribute("content", desc);
-  }, [title, desc]);
-
   return (
-    <div className="page-detail">
-      <div className="bg-grid" aria-hidden="true" />
-      <div className="bg-glow" aria-hidden="true" />
+    <PageShell title={`${title} | G-Wolf Interactive`} desc={desc}>
+      <PageHero
+        back={{ href: "/projeler", text: t("common.backProjects") }}
+        label={tag || t("projects.title")}
+        title={title}
+        lead={lead}
+        cover={project.cover}
+        coverAlt={title}
+        meta={
+          <>
+            <span className={`pj-status pj-status--${project.status}`}>
+              <i aria-hidden="true" />
+              {t(`projects.status.${project.status}`)}
+            </span>
+            {project.year ? <span>{project.year}</span> : null}
+            {project.platform ? <span>{project.platform}</span> : null}
+          </>
+        }
+      />
 
-      <Header variant="detail" activeNav="projeler" />
-
-      <main>
-        <article className="detail detail--project">
-          <div className="detail-hero">
-            <div className="container">
-              <Link
-                href="/projeler"
-                className="back-link reveal"
-                data-i18n="common.backProjects"
-              >
-                ← Projeler
-              </Link>
-              <div className="project-meta reveal">
-                <span
-                  className={`project-status project-status--${project.status}`}
-                  data-i18n={`projects.status.${project.status}`}
-                >
-                  {t(`projects.status.${project.status}`)}
-                </span>
-                {tag ? <span className="project-tag">{tag}</span> : null}
-                {project.platform ? (
-                  <span className="project-tag">{project.platform}</span>
-                ) : null}
-              </div>
-              <h1 className="detail-title reveal">{title}</h1>
-              {lead ? <p className="detail-lead reveal">{lead}</p> : null}
-            </div>
-            <div className="detail-cover reveal">
-              <img src={project.cover} alt={title} width={1280} height={720} />
-            </div>
-          </div>
-
-          <div className="container detail-body">
-            {project.gallery.length > 0 ? (
-              <div className="project-gallery reveal">
-                {project.gallery.map((src) => (
-                  <img key={src} src={src} alt="" width={800} height={450} />
-                ))}
-              </div>
-            ) : null}
-
+      {summary || highlights.length ? (
+        <section className="dt-prose" data-theme="light">
+          <Edge tone="paper" />
+          <div className="cine-wrap dt-prose__grid">
+            <p className="cine-label mono">
+              <span className="cine-label__num">01</span> {t("projects.summaryTitle")}
+            </p>
             {summary ? (
-              <section className="detail-block reveal">
-                <h2 data-i18n="projects.summaryTitle">Özet</h2>
-                <p>{summary}</p>
-              </section>
+              <p className="dt-prose__big" data-reveal>
+                {summary}
+              </p>
             ) : null}
-
-            {highlights.length > 0 ? (
-              <section className="detail-block reveal">
-                <h2 data-i18n="projects.highlightsTitle">Öne çıkanlar</h2>
-                <ul className="check-list">
+            {highlights.length ? (
+              <div className="dt-prose__small" data-reveal>
+                <p className="mono dt-offer__get">{t("projects.highlightsTitle")}</p>
+                <ul className="dt-list dt-list--ink">
                   {highlights.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
-              </section>
+              </div>
             ) : null}
-
-            {project.tech.length > 0 ? (
-              <section className="detail-block reveal">
-                <h2 data-i18n="projects.techTitle">Teknoloji</h2>
-                <ul className="tech-list">
-                  {project.tech.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {process ? (
-              <section className="detail-block reveal">
-                <h2 data-i18n="projects.processTitle">Süreç</h2>
-                <p>{process}</p>
-              </section>
-            ) : null}
-
-            {storyParagraphs(story).length > 0 ? (
-              <section className="detail-block reveal">
-                <h2 data-i18n="projects.storyTitle">Hikâye</h2>
-                {storyParagraphs(story).map((para) => (
-                  <p key={para}>{para}</p>
-                ))}
-              </section>
-            ) : null}
-
-            <div className="detail-cta reveal">
-              <p>
-                {cta || t("projects.hub.cta")}
-              </p>
-              <a
-                href="/?topic=product#iletisim"
-                className="btn btn-primary"
-                data-i18n="common.contactCta"
-              >
-                İletişime geçin
-              </a>
-            </div>
           </div>
-        </article>
-      </main>
+        </section>
+      ) : null}
 
-      <Footer variant="detail" />
-      <SiteEffects isDetailPage />
-    </div>
+      {project.gallery.length ? (
+        <section className="dt-gallery" data-theme="dark">
+          <Edge tone="ink" />
+          <div className="cine-wrap dt-gallery__grid">
+            {project.gallery.map((src, i) => (
+              <figure key={src} className="dt-gallery__item" data-reveal style={{ ["--i" as string]: i }}>
+                <img src={src} alt="" width={800} height={450} loading="lazy" />
+              </figure>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="dt-stack" data-theme="dark">
+        {project.gallery.length ? null : <Edge tone="ink" />}
+        <div className="cine-wrap dt-stack__grid">
+          {project.tech.length ? (
+            <div data-reveal>
+              <p className="cine-label mono">
+                <span className="cine-label__num">02</span> {t("projects.techTitle")}
+              </p>
+              <ul className="dt-tags">
+                {project.tech.map((item) => (
+                  <li key={item} className="mono">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {process ? (
+            <div data-reveal>
+              <p className="cine-label mono">
+                <span className="cine-label__num">03</span> {t("projects.processTitle")}
+              </p>
+              <p className="dt-stack__text">{process}</p>
+            </div>
+          ) : null}
+          {story.length ? (
+            <div className="dt-story" data-reveal>
+              <p className="cine-label mono">
+                <span className="cine-label__num">04</span> {t("projects.storyTitle")}
+              </p>
+              {story.map((para) => (
+                <p key={para}>{para}</p>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <CtaBand
+        text={cta || t("projects.hub.cta")}
+        href="/?topic=product#iletisim"
+        next={next ? { href: next.href, label: pickText(next.title, lang) } : undefined}
+      />
+    </PageShell>
   );
 }
