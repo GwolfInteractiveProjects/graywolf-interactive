@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/providers/I18nProvider";
@@ -16,6 +16,62 @@ const NAV = [
 ] as const;
 
 /**
+ * Hover glide: a soft capsule that slides between the items of a group, following the
+ * pointer, and a marker that rests under the active item. Positions are written as CSS
+ * vars on the group (--hx/--hw/--ho for hover, --ax/--aw/--ao for active).
+ */
+function useGlide(ref: RefObject<HTMLElement | null>, activeKey: string) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const moveTo = (item: HTMLElement) => {
+      el.style.setProperty("--hx", `${item.offsetLeft}px`);
+      el.style.setProperty("--hw", `${item.offsetWidth}px`);
+      el.style.setProperty("--ho", "1");
+    };
+    const onOver = (e: PointerEvent) => {
+      const item = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-glide]");
+      if (!item || !el.contains(item)) return;
+      // the first hover appears in place instead of sliding in from 0
+      if (el.style.getPropertyValue("--ho") !== "1") {
+        el.dataset.glideJump = "true";
+        moveTo(item);
+        requestAnimationFrame(() => {
+          delete el.dataset.glideJump;
+        });
+      } else moveTo(item);
+    };
+    const onLeave = () => el.style.setProperty("--ho", "0");
+    el.addEventListener("pointerover", onOver);
+    el.addEventListener("pointerleave", onLeave);
+    return () => {
+      el.removeEventListener("pointerover", onOver);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, [ref]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const place = () => {
+      const active = el.querySelector<HTMLElement>("[data-glide].is-active");
+      if (!active) {
+        el.style.setProperty("--ao", "0");
+        return;
+      }
+      el.style.setProperty("--ax", `${active.offsetLeft}px`);
+      el.style.setProperty("--aw", `${active.offsetWidth}px`);
+      el.style.setProperty("--ao", "1");
+    };
+    place();
+    // fonts swap in after first paint and change the widths
+    void document.fonts?.ready.then(place);
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [ref, activeKey]);
+}
+
+/**
  * Fixed header. Hides on scroll down, returns on scroll up, and flips its ink
  * to match the theme of the section underneath (data-theme on sections).
  */
@@ -26,6 +82,10 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [sound, setSoundState] = useState(false);
   const last = useRef(0);
+  const navRef = useRef<HTMLElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
+  useGlide(navRef, `${pathname}|${lang}`);
+  useGlide(langRef, lang);
 
   useEffect(() => {
     setSoundState(isSoundOn());
@@ -70,33 +130,41 @@ export default function SiteHeader() {
     <>
       <header className="cine-header" ref={ref} data-theme="dark" data-hidden="false">
         <Link href={homeHref} className="cine-header__brand" aria-label={t("logo.aria")}>
-          <img src="/cine/gwolf-mark-96.webp" alt="" width={44} height={35} />
+          <img src="/cine/gwolf-g-104.webp" alt="" width={39} height={42} />
           <span className="cine-header__word">
             G-WOLF<em>Interactive</em>
           </span>
         </Link>
 
-        <nav className="cine-header__nav" aria-label={t("nav.mainAria")}>
+        <nav className="cine-header__nav cine-glide" ref={navRef} aria-label={t("nav.mainAria")}>
+          <span className="cine-glide__pill" aria-hidden="true" />
+          <span className="cine-glide__mark" aria-hidden="true" />
           {NAV.map((item, i) => (
             <Link
               key={item.key}
               href={item.href}
+              data-glide=""
               className={`cine-link${pathname.startsWith(item.href) && item.href !== "/#iletisim" ? " is-active" : ""}`}
             >
               <span className="cine-link__idx">0{i + 1}</span>
-              <span className="cine-link__txt" data-text={t(item.key)}>
-                {t(item.key)}
+              <span className="cine-link__txt">
+                <span className="cine-link__roll" data-text={t(item.key)}>
+                  {t(item.key)}
+                </span>
               </span>
             </Link>
           ))}
         </nav>
 
         <div className="cine-header__tools">
-          <div className="cine-lang" role="group" aria-label={t("nav.langAria")}>
+          <div className="cine-lang cine-glide" ref={langRef} role="group" aria-label={t("nav.langAria")}>
+            <span className="cine-glide__pill" aria-hidden="true" />
+            <span className="cine-glide__mark" aria-hidden="true" />
             {SUPPORTED.map((code) => (
               <button
                 key={code}
                 type="button"
+                data-glide=""
                 className={`cine-lang__btn${lang === code ? " is-active" : ""}`}
                 aria-pressed={lang === code}
                 onClick={() => setLang(code)}

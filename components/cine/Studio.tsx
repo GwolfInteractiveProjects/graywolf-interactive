@@ -31,7 +31,7 @@ export default function Studio({ announcements }: { announcements: Announcement[
 
   return (
     <section className="cine-studio" id="studio" data-theme="light">
-      <Edge tone="paper" />
+      <Edge tone="paper" shape="dome" />
       <div className="cine-wrap cine-studio__grid">
         <div className="cine-studio__copy">
           <p className="cine-label mono">
@@ -40,7 +40,10 @@ export default function Studio({ announcements }: { announcements: Announcement[
           <h2 className="cine-h2 cine-studio__title">{t("cine.studio.title")}</h2>
           <p className="cine-studio__body">{t("cine.studio.body")}</p>
           <Link href="/biz-kimiz" className="cine-btn cine-btn--dark">
-            <span className="cine-btn__txt">{t("cine.studio.cta")}</span>
+            <span className="cine-btn__txt">
+              <span>{t("cine.studio.cta")}</span>
+              <span aria-hidden="true">{t("cine.studio.cta")}</span>
+            </span>
             <span className="cine-btn__arrow" aria-hidden="true">
               →
             </span>
@@ -58,7 +61,7 @@ export default function Studio({ announcements }: { announcements: Announcement[
           aria-hidden="true"
         >
           <div className="cine-emblem__tilt">
-            <img src="/cine/gwolf-logo.webp" alt="" width={892} height={900} loading="lazy" />
+            <img src="/cine/gwolf-g.webp" alt="" width={839} height={900} loading="lazy" />
             <span className="cine-emblem__sheen" />
           </div>
         </div>

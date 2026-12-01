@@ -7,7 +7,7 @@ platform: iOS / Android
 year: "2026"
 order: 3
 published: true
-cover: /assets/service-mobile-game.png
+cover: /assets/projects/aether-rush-cover.webp
 gallery: []
 lead: |
   Kısa seanslı casual runner — net core loop, canlı etkinlik ve ölçülebilir ekonomi. Stüdyo konsepti; soft launch henüz yok.

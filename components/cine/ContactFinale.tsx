@@ -16,13 +16,14 @@ export default function ContactFinale() {
     const el = ref.current;
     if (!el) return;
     const p = progressOf(el, vh, "enter");
-    el.style.setProperty("--p", p.toFixed(4));
+    // only the wolf reads it
+    (el.querySelector(".cine-contact__wolf") as HTMLElement | null)?.style.setProperty("--p", p.toFixed(4));
     el.dataset.seen = p > 0.45 ? "true" : el.dataset.seen || "false";
   });
 
   return (
     <section className="cine-contact" id="iletisim" data-theme="dark" ref={ref} data-seen="false">
-      <Edge tone="ink" />
+      <Edge tone="ink" shape="shard" />
       <div className="cine-contact__wolf" aria-hidden="true">
         <div className="cine-contact__face">
           <span className="cine-eye cine-eye--l" />

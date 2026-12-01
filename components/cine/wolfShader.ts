@@ -1,9 +1,10 @@
 /**
  * 2.5D relight shader for the hero wolf.
- * Inputs: grey metal albedo + depth map. The camera is simulated: a close-up on the eyes
- * dollies back with real perspective (near parts scale more than far parts), the body is
- * condenses out of smoke, lightning strikes light it for an instant, and teal / red rims relight the steel. Everything
- * coloured (eyes, short flames, rims, fog) is generated here so the art stays neutral grey.
+ * Inputs: grey metal albedo + depth map. The camera is simulated: it starts far away and
+ * slowly closes in with real perspective (near parts swell first), focus and metal detail
+ * sharpening as it arrives. The body condenses out of smoke, lightning lights it for an
+ * instant, and teal / red rims relight the steel. Everything coloured (eyes, short flames,
+ * rims, smoke, dust, lightning) is generated here so the art stays neutral grey.
  */
 export const wolfVertex = /* glsl */ `
 varying vec2 vUv;
@@ -25,7 +26,7 @@ uniform vec2 uMouse;
 uniform float uScale;
 uniform float uYOffset;
 
-uniform float uZoom;     // 1 = full bust, >1 = close-up on the eyes
+uniform float uZoom;     // ZMIN = far away and small, 1 = full bust
 uniform float uReveal;   // 0..1 front-to-back body reveal
 uniform float uEyes;
 uniform float uFire;
@@ -35,6 +36,8 @@ uniform float uAmbient;
 uniform float uSpec;
 uniform float uSweep;
 uniform float uExit;
+uniform float uFade;
+uniform float uSmoke;    // 0..1 smoke rising in once the wolf has settled     // 0..1 darkness, already eased on the CPU
 
 uniform vec2 uEyeL;
 uniform vec2 uEyeR;
@@ -49,7 +52,7 @@ varying vec2 vUv;
 const vec3 TEAL = vec3(0.098, 0.827, 0.878);
 const vec3 EMBER = vec3(1.0, 0.13, 0.19);
 const vec3 HOT = vec3(1.0, 0.72, 0.52);
-const float ZMAX = 1.8;
+const float ZMIN = 0.5;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -197,17 +200,20 @@ void main() {
   vec2 frag = vUv * uRes;
   vec2 p = (frag - 0.5 * uRes) / uRes.y;             // y in [-0.5, 0.5]
 
-  // ---- camera: close-up on the eyes dollies back to the bust ----
+  // ---- camera: from far away, a slow dolly-in to the bust ----
   float s = uScale * (1.0 + 0.12 * uExit);
   vec2 scaleV = vec2(uImgAspect * s, s);
   vec2 F = 0.5 * (uEyeL + uEyeR) + vec2(0.0, -0.02);  // focus: between the eyes
-  float zt = clamp((uZoom - 1.0) / (ZMAX - 1.0), 0.0, 1.0);
+  // far = 1 at the start of the approach, 0 once the camera has arrived
+  float far = clamp((1.0 - uZoom) / (1.0 - ZMIN), 0.0, 1.0);
+  float detail = 1.0 - far;
   vec2 S = (F - 0.5) * scaleV + vec2(0.0, uYOffset);
-  vec2 A = mix(S, vec2(0.0, 0.03), zt);
+  vec2 A = mix(S, vec2(0.0, 0.06), far);
   vec2 rel = (p - A) / (scaleV * uZoom);
 
   // perspective: near layers grow more than far ones; strongest when the camera is close
-  float persp = 0.32 + 0.75 * zt;
+  // dolly-in: depth separation grows as the camera closes in, near parts swell first
+  float persp = 0.12 + 0.38 * detail;
   vec2 drift = vec2(sin(t * 0.21), cos(t * 0.17)) * 0.006;
   vec2 par = uMouse * 0.032 + drift;
   vec2 uv = F + rel;
@@ -216,8 +222,16 @@ void main() {
     uv = F + rel / (1.0 + persp * (dd - 0.55)) - par * (dd - 0.45);
   }
 
-  float inside = smoothstep(0.0, 0.14, uv.x) * smoothstep(1.0, 0.86, uv.x) * step(0.0, uv.y) * smoothstep(1.0, 0.9, uv.y);
-  vec3 alb = texture2D(uAlbedo, uv).rgb * inside;
+  // frame the wolf: wider side fades, and a soft halo that lets shoulders and chest sink into
+  // the dark — strongest in the distance, where the cut edges of the art would otherwise show
+  float sideFade = 0.14 + far * 0.12;
+  float inside = smoothstep(0.0, sideFade, uv.x) * smoothstep(1.0, 1.0 - sideFade, uv.x) * step(0.0, uv.y) * smoothstep(1.0, 0.9, uv.y);
+  vec2 fh = (uv - vec2(0.5, 0.62)) * vec2(1.05, uv.y < 0.62 ? 1.5 : 1.15);  // stretched below: the chest sinks first
+  float frameHalo = smoothstep(0.98, 0.3, length(fh));
+  inside *= mix(1.0, frameHalo, 0.2 + 0.8 * far);
+  // out of focus in the distance, sharpening as it comes closer
+  float blurBias = far * 1.6;
+  vec3 alb = texture2D(uAlbedo, uv, blurBias).rgb * inside;
   float lum = dot(alb, vec3(0.333));
   float d = depthAt(uv) * inside;
 
@@ -227,7 +241,9 @@ void main() {
   float dy = depthAt(uv + vec2(0.0, e.y)) - depthAt(uv - vec2(0.0, e.y));
   float lx = lumAt(uv + vec2(e.x, 0.0)) - lumAt(uv - vec2(e.x, 0.0));
   float ly = lumAt(uv + vec2(0.0, e.y)) - lumAt(uv - vec2(0.0, e.y));
-  vec3 N = normalize(vec3(-dx * 12.0 - lx * 1.6, -dy * 12.0 - ly * 1.6, 1.0));
+  float relief = 1.6 * detail * detail;
+  float form = 5.0 + 7.0 * detail;  // soft form while blurred, full relief up close
+  vec3 N = normalize(vec3(-dx * form - lx * relief, -dy * form - ly * relief, 1.0));
   vec3 V = vec3(0.0, 0.0, 1.0);
 
   // ambient occlusion from the depth neighbourhood: recesses sink into shadow
@@ -288,7 +304,7 @@ void main() {
   // wandering specular: brushed steel glints, steered by the cursor
   vec3 Lm = normalize(vec3(sin(t * 0.35) * 0.7 + uMouse.x * 0.8, cos(t * 0.27) * 0.45 + uMouse.y * 0.6, 0.75));
   float spM = pow(max(dot(N, normalize(Lm + V)), 0.0), 64.0);
-  col += vec3(0.92, 0.95, 1.0) * spM * metal * 1.4 * uSpec;
+  col += vec3(0.92, 0.95, 1.0) * spM * metal * 1.4 * uSpec * (0.25 + 0.75 * detail);
 
   // reveal sweep: a bright band crossing the face once
   float band = exp(-pow((uv.x - mix(-0.3, 1.3, uSweep)) * 5.0, 2.0)) * step(0.001, uSweep) * (1.0 - step(0.999, uSweep));
@@ -331,7 +347,7 @@ void main() {
   // ---- rising smoke, side-lit: blue from the left, red from the right ----
   float fog = fbm3(p * 1.4 + vec2(t * 0.02, -t * 0.03));
   float rims = 0.5 * (uRimL + uRimR);
-  float smokeAmt = max(rims, uEyes * 0.22);
+  float smokeAmt = uSmoke * max(rims, 0.35);
   vec2 flow = vec2(t * 0.012, -t * 0.075);
   float w1 = fbm3(p * 0.9 + flow * 0.6);
   float smB = fbm3(p * 1.5 + vec2(w1 * 1.9, w1 * 1.0) + flow);
@@ -345,8 +361,10 @@ void main() {
                   + vec3(0.55, 0.58, 0.62) * 0.16 * uAmbient;
   smokeLight += boltCol * flash * 1.6 * exp(-abs(p.x - uBoltX) * 1.3);
   float silhouette = smoothstep(0.05, 0.2, d) * keep;
-  col += smokeLight * backSmoke * 0.55 * smokeAmt * (1.0 - silhouette) * (1.0 - zt * 0.5);
-  col = mix(col, col * 0.55 + smokeLight * 0.45, frontSmoke * 0.65 * smokeAmt);
+  col += smokeLight * backSmoke * 0.55 * smokeAmt * (1.0 - silhouette);
+  // low bank of smoke along the bottom: hides where the bust is cut
+  float bank = smoothstep(-0.12, -0.5, p.y) * (0.55 + 0.45 * smF);
+  col = mix(col, col * 0.55 + smokeLight * 0.45, clamp(frontSmoke * 0.65 + bank * 0.7, 0.0, 0.92) * smokeAmt);
 
   // dust grains, lit by the side lights (and by lightning)
   float dust = dustField(p, t, F, A, scaleV, uZoom, crumble, smoothstep(0.0, 0.8, uExit));
@@ -359,24 +377,24 @@ void main() {
     float occl = 1.0 - smoothstep(0.05, 0.2, d) * keep;
     vec2 bolt = lightning(p, uBoltX, uBoltSeed, uBoltSide);
     vec3 hot = mix(boltCol, vec3(1.0), 0.45);
-    col += (hot * min(bolt.x, 2.0) + boltCol * bolt.y * 1.6) * flash * occl * (1.0 - zt * 0.5);
+    col += (hot * min(bolt.x, 2.0) + boltCol * bolt.y * 1.6) * flash * occl;
     float sky = exp(-abs(p.x - uBoltX) * 1.6) * (0.2 + fog * 1.8);
     col += boltCol * sky * flash * 0.6 * occl;
   }
 
   // fade the bust into black at the bottom, and on exit
-  float bottom = smoothstep(-0.02, 0.24, uv.y);
+  float bottom = smoothstep(-0.02 + far * 0.2, 0.24 + far * 0.24, uv.y);
   col *= mix(1.0, bottom, inside);
 
   // vignette (tighter while close), filmic tone, grain
-  float vig = smoothstep(1.15 - zt * 0.35, 0.2, length(p * vec2(0.85, 1.0)));
+  float vig = smoothstep(1.15 - far * 0.3, 0.2, length(p * vec2(0.85, 1.0)));
   col *= mix(0.3, 1.0, vig);
   col = 1.0 - exp(-col * 1.25);
   col = pow(col, vec3(0.95));
   col += (hash21(frag + fract(t) * 91.0) - 0.5) * 0.035;
 
   // scrolling away: the whole scene sinks to pure black
-  col *= 1.0 - smoothstep(0.7, 1.0, uExit);
+  col *= 1.0 - uFade;
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);
 }

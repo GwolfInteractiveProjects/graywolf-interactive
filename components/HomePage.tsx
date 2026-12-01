@@ -5,7 +5,7 @@ import SiteHeader from "@/components/cine/SiteHeader";
 import Hero from "@/components/cine/Hero";
 import Manifesto from "@/components/cine/Manifesto";
 import ServicesList from "@/components/cine/ServicesList";
-import ProcessArc from "@/components/cine/ProcessArc";
+import ProcessLogo from "@/components/cine/ProcessLogo";
 import ProjectsStack from "@/components/cine/ProjectsStack";
 import Studio from "@/components/cine/Studio";
 import ContactFinale from "@/components/cine/ContactFinale";
@@ -27,7 +27,7 @@ export default function HomePage({ services, projects, announcements }: HomePage
         <Hero />
         <Manifesto />
         <ServicesList services={services} />
-        <ProcessArc />
+        <ProcessLogo />
         <ProjectsStack projects={projects} />
         <Studio announcements={announcements} />
         <ContactFinale />

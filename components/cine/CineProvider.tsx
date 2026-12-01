@@ -5,8 +5,13 @@ import Lenis from "lenis";
 import { markDirty, runListeners, scrollToTarget, setLenis } from "@/lib/cine/scroll";
 import Cursor from "@/components/cine/Cursor";
 import Curtain from "@/components/cine/Curtain";
+import { initSound } from "@/lib/cine/sound";
 
 export default function CineProvider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    initSound();
+  }, []);
+
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const lenis = reduce

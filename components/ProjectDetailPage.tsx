@@ -48,7 +48,7 @@ export default function ProjectDetailPage({
 
       {summary || highlights.length ? (
         <section className="dt-prose" data-theme="light">
-          <Edge tone="paper" />
+          <Edge tone="paper" shape="shard" />
           <div className="cine-wrap dt-prose__grid">
             <p className="cine-label mono">
               <span className="cine-label__num">01</span> {t("projects.summaryTitle")}
@@ -74,7 +74,7 @@ export default function ProjectDetailPage({
 
       {project.gallery.length ? (
         <section className="dt-gallery" data-theme="dark">
-          <Edge tone="ink" />
+          <Edge tone="ink" shape="shard" />
           <div className="cine-wrap dt-gallery__grid">
             {project.gallery.map((src, i) => (
               <figure key={src} className="dt-gallery__item" data-reveal style={{ ["--i" as string]: i }}>
@@ -86,7 +86,7 @@ export default function ProjectDetailPage({
       ) : null}
 
       <section className="dt-stack" data-theme="dark">
-        {project.gallery.length ? null : <Edge tone="ink" />}
+        {project.gallery.length ? null : <Edge tone="ink" shape="dome" />}
         <div className="cine-wrap dt-stack__grid">
           {project.tech.length ? (
             <div data-reveal>

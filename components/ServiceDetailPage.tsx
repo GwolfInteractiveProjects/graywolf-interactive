@@ -28,7 +28,7 @@ export default function ServiceDetailPage({ service }: { service: ServicePageDef
       />
 
       <section className="dt-prose" data-theme="light">
-        <Edge tone="paper" />
+        <Edge tone="paper" shape="shard" />
         <div className="cine-wrap dt-prose__grid">
           <p className="cine-label mono">
             <span className="cine-label__num">01</span> {t("common.whatWeBuild")}
@@ -43,7 +43,7 @@ export default function ServiceDetailPage({ service }: { service: ServicePageDef
       </section>
 
       <section className="dt-offers" data-theme="dark">
-        <Edge tone="ink" />
+        <Edge tone="ink" shape="shard" />
         <div className="cine-wrap">
           <header className="cine-shead">
             <p className="cine-label mono">
@@ -75,7 +75,7 @@ export default function ServiceDetailPage({ service }: { service: ServicePageDef
       </section>
 
       <section className="dt-how" data-theme="light">
-        <Edge tone="paper" />
+        <Edge tone="paper" shape="dome" />
         <div className="cine-wrap">
           <header className="cine-shead">
             <p className="cine-label mono">
@@ -98,7 +98,7 @@ export default function ServiceDetailPage({ service }: { service: ServicePageDef
       </section>
 
       <section className="dt-stack" data-theme="dark">
-        <Edge tone="ink" />
+        <Edge tone="ink" shape="shard" />
         <div className="cine-wrap dt-stack__grid">
           <div data-reveal>
             <p className="cine-label mono">

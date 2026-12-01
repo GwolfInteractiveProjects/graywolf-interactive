@@ -7,7 +7,7 @@ platform: iOS
 year: "2026"
 order: 1
 published: true
-cover: /assets/project-diet-tracking.png
+cover: /assets/projects/diet-tracking-app-cover.webp
 gallery: []
 lead: |
   Kalori, makro ve öğün takibini sadeleştiren native iOS uygulaması. Şu an internal MVP — SwiftUI, HealthKit ve offline-first veri katmanı.

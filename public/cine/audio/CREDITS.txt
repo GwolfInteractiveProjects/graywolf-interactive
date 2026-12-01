@@ -1,0 +1,6 @@
+wolf-howl.mp3
+  Source: U.S. National Park Service, Natural Sounds sound library — "Wolf" (Denali National Park)
+  https://www.nps.gov/subjects/sound/sounds-wolf.htm
+  Original file: https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-WolfDENA.mp3
+  License: Public domain (the NPS sound gallery states "The files are in the public domain and may be downloaded.")
+  Edits: high/low-pass cleanup, light denoise, fades, mono, loudness normalised to about -19 LUFS.

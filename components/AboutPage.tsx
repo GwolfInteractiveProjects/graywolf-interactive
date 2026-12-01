@@ -22,7 +22,7 @@ export default function AboutPage() {
       <PageHero label={t("about.eyebrow")} title={t("about.title")} lead={t("about.lead")} />
 
       <section className="ab-body" data-theme="light">
-        <Edge tone="paper" />
+        <Edge tone="paper" shape="shard" />
         <div className="cine-wrap ab-body__grid">
           <p className="cine-label mono">
             <span className="cine-label__num">01</span> {t("cine.studio.label")}
@@ -31,13 +31,13 @@ export default function AboutPage() {
             {t("about.body")}
           </p>
           <div className="ab-emblem" data-reveal aria-hidden="true">
-            <img src="/cine/gwolf-logo.webp" alt="" width={892} height={900} loading="lazy" />
+            <img src="/cine/gwolf-g.webp" alt="" width={839} height={900} loading="lazy" />
           </div>
         </div>
       </section>
 
       <section className="ab-mv" data-theme="dark">
-        <Edge tone="ink" />
+        <Edge tone="ink" shape="shard" />
         <div className="cine-wrap ab-mv__grid">
           <article className="ab-mv__card" data-reveal>
             <span className="mono ab-mv__k">

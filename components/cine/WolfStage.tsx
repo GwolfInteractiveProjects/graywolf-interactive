@@ -19,6 +19,10 @@ export type WolfUniforms = {
   spec: number;
   sweep: number;
   exit: number;
+  /** eased darkness of the hero while scrolling away (0..1) */
+  fade: number;
+  /** smoke bank, rises in after the wolf settles */
+  smoke: number;
 };
 
 export const WOLF_FINAL: WolfUniforms = {
@@ -34,12 +38,14 @@ export const WOLF_FINAL: WolfUniforms = {
   spec: 1,
   sweep: 1,
   exit: 0,
+  fade: 0,
+  smoke: 1,
 };
 
 export const WOLF_DARK: WolfUniforms = {
   strike: 0,
   strikeSide: 1,
-  zoom: 1.8,
+  zoom: 0.5,
   reveal: 0,
   eyes: 0,
   fire: 0,
@@ -49,6 +55,8 @@ export const WOLF_DARK: WolfUniforms = {
   spec: 0,
   sweep: 0,
   exit: 0,
+  fade: 0,
+  smoke: 0,
 };
 
 const IMG_ASPECT = 1216 / 1294;
@@ -157,6 +165,10 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
       });
+      // albedo gets mipmaps: the shader biases into them for the distant, out-of-focus start
+      albedo.generateMipmaps = true;
+      albedo.minFilter = THREE.LinearMipmapLinearFilter;
+      albedo.needsUpdate = true;
 
       const uniforms = {
         uAlbedo: { value: albedo },
@@ -167,7 +179,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         uMouse: { value: new THREE.Vector2(0, 0) },
         uScale: { value: 1 },
         uYOffset: { value: 0 },
-        uZoom: { value: 1.8 },
+        uZoom: { value: 0.5 },
         uReveal: { value: 0 },
         uEyes: { value: 0 },
         uFire: { value: 0 },
@@ -177,6 +189,8 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         uSpec: { value: 0 },
         uSweep: { value: 0 },
         uExit: { value: 0 },
+        uFade: { value: 0 },
+        uSmoke: { value: 0 },
         uBoltStart: { value: -10 },
         uBoltSeed: { value: 1 },
         uBoltX: { value: 0.6 },
@@ -202,12 +216,13 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         uniforms.uRes.value.set(w * pixelRatio, h * pixelRatio);
         const aspect = w / h;
         // portrait: crop to the face and lift it; landscape: full bust
+        // the bust runs past the bottom edge so its faded base never shows
         if (aspect < 0.8) {
-          uniforms.uScale.value = 0.86;
-          uniforms.uYOffset.value = -0.02;
+          uniforms.uScale.value = 1.05;
+          uniforms.uYOffset.value = -0.08;
         } else {
-          uniforms.uScale.value = 1.04;
-          uniforms.uYOffset.value = -0.06;
+          uniforms.uScale.value = 1.18;
+          uniforms.uYOffset.value = -0.12;
         }
       };
       resize();
@@ -244,6 +259,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
       let lastStrike = values.current.strike;
       let strikeAt = -1e9;
       let lastExit = -1;
+      let lastFade = -1;
       let lastRender = 0;
       let samples = 0;
       let acc = 0;
@@ -260,13 +276,13 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         raf = 0;
         if (disposed || !visible || document.hidden) return;
         const v = values.current;
-        const exitMoved = Math.abs(v.exit - lastExit) > 0.0005;
-        const intro = v.reveal < 0.999 || v.zoom > 1.001 || v.fire < 0.59;
+        const exitMoved = Math.abs(v.exit - lastExit) > 0.0005 || Math.abs(v.fade - lastFade) > 0.0005;
+        const intro = v.reveal < 0.999 || v.zoom < 0.999 || v.fire < 0.59 || v.smoke < 0.999;
         const active =
           intro || exitMoved || now - lastPointer < 1500 || now - strikeAt < 1400 || v.strike !== lastStrike;
 
         // fully black and not moving: keep the last (black) frame, draw nothing
-        if (v.exit >= 0.999 && !exitMoved && v.strike === lastStrike) {
+        if (v.fade >= 0.999 && !exitMoved && v.strike === lastStrike) {
           raf = requestAnimationFrame(frame);
           return;
         }
@@ -277,6 +293,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         const dt = now - lastRender;
         lastRender = now;
         lastExit = v.exit;
+        lastFade = v.fade;
 
         if (active && dt < 100) {
           acc += dt;
@@ -334,6 +351,8 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         uniforms.uSpec.value = v.spec;
         uniforms.uSweep.value = v.sweep;
         uniforms.uExit.value = v.exit;
+        uniforms.uFade.value = v.fade;
+        uniforms.uSmoke.value = v.smoke;
         uniforms.uTime.value = shaderTime;
 
         renderer.render(scene, camera);

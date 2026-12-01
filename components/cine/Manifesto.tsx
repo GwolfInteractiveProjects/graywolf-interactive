@@ -38,7 +38,8 @@ export default function Manifesto() {
       const text = textRef.current;
       if (!el || !text) return;
       const p = progressOf(el, vh, "pin");
-      el.style.setProperty("--p", p.toFixed(4));
+      // only the meta list reads it; setting it on the section would restyle every word
+      (el.querySelector(".cine-manifesto__meta") as HTMLElement | null)?.style.setProperty("--p", p.toFixed(4));
       const count = Math.round(Math.min(1, p / 0.82) * words.length);
       if (count === lastCount.current) return;
       lastCount.current = count;
