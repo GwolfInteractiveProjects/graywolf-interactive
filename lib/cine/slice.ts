@@ -22,7 +22,6 @@ const SELECTOR = [
   ".dt-how__item",
   ".dt-gallery__item",
   ".pl-card.is-on",
-  ".cine-emblem",
   ".cine-footer__brand",
   ".cine-footer__col",
   // the front project on the cylinder: each strip of it is cut on its own
