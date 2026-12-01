@@ -1,10 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { INTRO_END, STEP_LEN, isBack, stepAt } from "@/lib/cine/processTimeline";
 
 /**
@@ -12,9 +8,10 @@ import { INTRO_END, STEP_LEN, isBack, stepAt } from "@/lib/cine/processTimeline"
  * traced logo (brand/gwolf-logo/3d): seven extruded pieces on one plane, one thickness,
  * plus the eye, set into a carved socket. Front and back faces carry the logo artwork as a planar
  * map over chrome. Scroll keeps it turning; as each callout comes up a thin scan of light
- * passes down the metal. It is rendered with a transparent background over the paper
- * section, like a studio product shot, with a soft floor shadow; a light lens pass adds
- * edge fringing and grain.
+ * passes down the metal. It is rendered straight to a transparent canvas over the paper
+ * section, like a studio product shot, with a soft floor shadow. The renderer keeps its
+ * own frame budget: it draws at a lower rate while nothing moves and steps its pixel ratio
+ * down (or back up) to hold the frame rate.
  */
 
 const MODEL_URL = "/cine/gwolf-g.glb";
@@ -41,37 +38,6 @@ const FRAMES: Frame[] = [
   { x: -0.5, y: -0.06, rx: -0.05, z: 5.5 },
   { x: 0.45, y: -0.12, rx: 0.16, z: 5.8 },
 ];
-
-const LENS = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-    uRes: { value: new THREE.Vector2(1, 1) },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    uniform vec2 uRes;
-    varying vec2 vUv;
-    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    void main() {
-      vec2 c = vUv - 0.5;
-      // fringing grows towards the frame edge only; the centre stays clean
-      vec2 off = c * dot(c, c) * 0.018;
-      vec3 col = vec3(
-        texture2D(tDiffuse, vUv + off).r,
-        texture2D(tDiffuse, vUv).g,
-        texture2D(tDiffuse, vUv - off).b
-      );
-      col += (h(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.012;
-      gl_FragColor = vec4(col, texture2D(tDiffuse, vUv).a);
-    }
-  `,
-};
 
 const damp = (a: number, b: number, k: number) => a + (b - a) * k;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -112,7 +78,9 @@ export async function createLogoStage(
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   // phones and tablets: fewer pixels and no MSAA; the chrome still reads sharp at this size
   const coarse = window.matchMedia("(pointer: coarse)").matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.25 : 1.75));
+  const maxRatio = Math.min(window.devicePixelRatio, coarse ? 1.25 : 1.5);
+  let ratio = maxRatio;
+  renderer.setPixelRatio(ratio);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -270,15 +238,6 @@ export async function createLogoStage(
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
 
-  const composer = new EffectComposer(
-    renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: coarse ? 0 : 4 }),
-  );
-  composer.addPass(new RenderPass(scene, camera));
-  const lens = new ShaderPass(LENS);
-  composer.addPass(lens);
-  composer.addPass(new OutputPass());
-
   let w = 1;
   let h = 1;
   const resize = () => {
@@ -286,10 +245,8 @@ export async function createLogoStage(
     w = Math.max(1, r.width);
     h = Math.max(1, r.height);
     renderer.setSize(w, h, false);
-    composer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    lens.uniforms.uRes.value.set(w, h);
   };
   resize();
   const ro = new ResizeObserver(resize);
@@ -318,6 +275,12 @@ export async function createLogoStage(
   const clock = new THREE.Clock();
   const tilt = { x: 0, y: 0 };
   const v = new THREE.Vector3();
+  // frame budget: idle frames are drawn at a third of the rate; the pixel ratio adapts
+  let idleSkip = 0;
+  let slowFrames = 0;
+  let fastFrames = 0;
+  let lastPointer = { x: 0, y: 0 };
+  const motion = { x: 0, y: 0, rx: 0, ry: 0, z: 0 };
 
   const frame = () => {
     raf = 0;
@@ -397,10 +360,46 @@ export async function createLogoStage(
 
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.2) * 0.1;
-    lens.uniforms.uTime.value = time;
 
-    composer.render(dt);
+    // is anything really moving? scroll-driven pose, the assembly, a scan, the star, the pointer
+    const moved =
+      Math.abs(cur.x - motion.x) + Math.abs(cur.y - motion.y) + Math.abs(cur.rx - motion.rx) +
+      Math.abs(cur.ry - motion.ry) + Math.abs(cur.z - motion.z);
+    motion.x = cur.x;
+    motion.y = cur.y;
+    motion.rx = cur.rx;
+    motion.ry = cur.ry;
+    motion.z = cur.z;
+    const pointerMoved = pointer.x !== lastPointer.x || pointer.y !== lastPointer.y;
+    lastPointer = { x: pointer.x, y: pointer.y };
+    const busy =
+      moved > 2e-4 || pointerMoved || scanT < 1 || Math.abs(target - assemble) > 1e-3 || Math.abs(star - (step === 3 && shown ? 1 : 0)) > 1e-3;
+    // while idle only the slow sway, the bob and the eye move: a third of the frames is plenty
+    if (!busy && ++idleSkip % 3 !== 0) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+
+    renderer.render(scene, camera);
     opts.onFrame?.();
+
+    // hold the frame rate: step the pixel ratio down when frames run long, back up when easy
+    if (busy) {
+      const ms = dt * 1000;
+      slowFrames = ms > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      fastFrames = ms < 13 ? fastFrames + 1 : 0;
+      if (slowFrames > 40 && ratio > 1) {
+        ratio = Math.max(1, ratio - 0.25);
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(w, h, false);
+        slowFrames = 0;
+      } else if (fastFrames > 180 && ratio < maxRatio) {
+        ratio = Math.min(maxRatio, ratio + 0.25);
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(w, h, false);
+        fastFrames = 0;
+      }
+    }
     raf = requestAnimationFrame(frame);
   };
   // compile every material up front so the first visible frame does not stall
@@ -409,8 +408,6 @@ export async function createLogoStage(
   } catch {
     // older drivers: shaders compile on first draw instead
   }
-  // and run the post passes once so their shaders are ready too (the canvas is still hidden)
-  composer.render(0);
   opts.onReady?.();
 
   return {
@@ -450,7 +447,6 @@ export async function createLogoStage(
       tex.dispose();
       envRT.dispose();
       pmrem.dispose();
-      composer.dispose();
       renderer.dispose();
     },
   };

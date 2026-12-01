@@ -55,6 +55,8 @@ export default function ProcessLogo() {
     let disposed = false;
     let stage: LogoStage | null = null;
     const pt = { x: 0, y: 0 };
+    let lastD = "";
+    let lastI = -1;
 
     // callout lines: out of the card, along, then a 45° run into the anchor
     const draw = () => {
@@ -86,6 +88,13 @@ export default function ProcessLogo() {
         xe = left ? Math.max(sx + 24, xe) : Math.min(sx - 24, xe);
         d = `M${sx.toFixed(1)} ${sy.toFixed(1)} H${xe.toFixed(1)} L${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
       }
+      // the SVG only repaints when the line really moved (a new step's line always draws)
+      if (i !== lastI) {
+        lastI = i;
+        lastD = "";
+      }
+      if (d === lastD) return;
+      lastD = d;
       line.setAttribute("d", d);
       dot.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
       node.setAttribute("cx", sx.toFixed(1));
