@@ -914,17 +914,19 @@ html.has-cursor * {
   pointer-events: none;
 }
 .cine-cursor__disc {
-  --lens-bg: rgba(8, 8, 10, 0.38);
+  --lens-bg: rgba(8, 8, 10, 0.5);
   --lens-ink: var(--paper);
-  width: 128px;
-  height: 128px;
-  margin: -64px 0 0 -64px;
+  /* compact, and parked below-right of the pointer so it never sits on what it points at */
+  --lens-off: 30px;
+  width: 84px;
+  height: 84px;
+  margin: calc(var(--lens-off) - 42px) 0 0 calc(var(--lens-off) - 42px);
   display: grid;
   place-items: center;
   overflow: hidden;
   background: var(--lens-bg);
-  -webkit-backdrop-filter: blur(10px) saturate(1.5) brightness(1.1);
-  backdrop-filter: blur(10px) saturate(1.5) brightness(1.1);
+  -webkit-backdrop-filter: blur(6px) saturate(1.2);
+  backdrop-filter: blur(6px) saturate(1.2);
   color: var(--lens-ink);
   transform: translate3d(var(--rx), var(--ry), 0) scale(0) rotate(-40deg);
   transition: transform 0.6s var(--ease-out);
@@ -966,8 +968,8 @@ html.has-cursor * {
   overflow: visible;
   fill: currentColor;
   font-family: var(--ff-mono), monospace;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   animation: lens-orbit 9s linear infinite;
 }
@@ -980,12 +982,11 @@ html.has-cursor * {
   position: relative;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--lens-ink);
   color: color-mix(in srgb, var(--lens-ink) 0%, var(--ink));
-  box-shadow: 0 0 24px rgba(25, 211, 224, 0.35), 0 0 40px rgba(255, 42, 58, 0.2);
   transform: scale(0.4);
   transition: transform 0.6s var(--ease-out) 0.08s;
 }
@@ -996,8 +997,8 @@ html.has-cursor * {
   transform: scale(1);
 }
 .cine-cursor__core svg {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1007,9 +1008,6 @@ html.has-cursor * {
 }
 .cine-cursor.is-down .cine-cursor__core svg {
   transform: translate(2px, -2px);
-}
-.cine-cursor[data-state="view"] .cine-cursor__dot {
-  opacity: 0;
 }
 .cine-cursor[data-state="view"] .cine-cursor__ring {
   opacity: 0;
@@ -1023,40 +1021,149 @@ html.has-cursor * {
   position: fixed;
   inset: 0;
   z-index: 9000;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
   pointer-events: none;
-  clip-path: ellipse(150% 130% at 50% 240%);
+  visibility: hidden;
 }
-.cine-curtain[data-state="cover"] {
-  clip-path: ellipse(150% 130% at 50% 50%);
-  transition: clip-path 0.72s var(--ease-expo);
+.cine-curtain[data-state="cover"],
+.cine-curtain[data-state="loaded"],
+.cine-curtain[data-state="reveal"] {
+  visibility: visible;
+}
+.cine-curtain[data-state="cover"],
+.cine-curtain[data-state="loaded"] {
   pointer-events: all;
 }
-.cine-curtain[data-state="reveal"] {
-  clip-path: ellipse(150% 130% at 50% -140%);
-  transition: clip-path 0.8s var(--ease-expo);
+/* one sheet with a graphite lip on its leading edge: both layers travel together, the lip a
+   few percent ahead, so the edge reads as a bevel instead of two separate passes */
+.cc-sheet {
+  position: absolute;
+  inset: 0;
+  will-change: clip-path;
 }
-.cine-curtain__mark {
+.cc-sheet--back {
+  background: #1b1c20;
+  clip-path: ellipse(160% 124% at 50% 254%);
+}
+.cc-sheet--front {
+  background: radial-gradient(120% 80% at 50% 110%, #0e0f12 0%, var(--ink) 62%);
+  clip-path: ellipse(160% 120% at 50% 254%);
+}
+.cine-curtain[data-state="cover"] .cc-sheet,
+.cine-curtain[data-state="loaded"] .cc-sheet {
+  transition: clip-path 0.84s var(--ease-expo);
+}
+.cine-curtain[data-state="cover"] .cc-sheet--back,
+.cine-curtain[data-state="loaded"] .cc-sheet--back {
+  clip-path: ellipse(160% 124% at 50% 50%);
+}
+.cine-curtain[data-state="cover"] .cc-sheet--front,
+.cine-curtain[data-state="loaded"] .cc-sheet--front {
+  clip-path: ellipse(160% 120% at 50% 50%);
+}
+/* leaving through the top: now the lip trails on the lower edge */
+.cine-curtain[data-state="reveal"] .cc-sheet {
+  transition: clip-path 0.9s var(--ease-expo);
+}
+.cine-curtain[data-state="reveal"] .cc-sheet--back {
+  clip-path: ellipse(160% 124% at 50% -150%);
+}
+.cine-curtain[data-state="reveal"] .cc-sheet--front {
+  clip-path: ellipse(160% 120% at 50% -154%);
+}
+
+.cc-body {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: calc(var(--gutter) + 6px) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
+  color: var(--paper);
+}
+.cc-top {
+  display: flex;
+  justify-content: space-between;
+  color: rgba(241, 240, 235, 0.5);
+}
+.cc-center {
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: clamp(14px, 2vh, 22px);
+  text-align: center;
+}
+/* each line of type sits in its own mask and rolls up into it */
+.cc-roll,
+.cc-title {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+.cc-roll > span,
+.cc-title > span {
+  display: block;
+  transform: translateY(110%);
+  transition: transform 0.7s var(--ease-out);
+}
+.cc-title {
   font-family: var(--ff-display), sans-serif;
   font-stretch: 125%;
   font-weight: 800;
-  font-size: clamp(1.4rem, 3vw, 2.4rem);
-  letter-spacing: 0.04em;
-  color: var(--paper);
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.4s, transform 0.6s var(--ease-out);
+  font-size: clamp(2.2rem, 7vw, 6.6rem);
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  max-width: 92vw;
 }
-.cine-curtain[data-state="cover"] .cine-curtain__mark {
-  opacity: 1;
+.cc-sub {
+  color: rgba(241, 240, 235, 0.55);
+}
+.cc-foot {
+  display: flex;
+  justify-content: center;
+}
+/* hairline that measures the route loading: crawls while covered, completes when it lands */
+.cc-line {
+  position: relative;
+  display: block;
+  width: min(320px, 60vw);
+  height: 1px;
+  background: rgba(241, 240, 235, 0.12);
+  overflow: hidden;
+}
+.cc-line i {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.cine-curtain[data-state="cover"] .cc-roll > span,
+.cine-curtain[data-state="cover"] .cc-title > span {
   transform: none;
-  transition-delay: 0.3s;
-  background: linear-gradient(90deg, var(--teal), #fff 40%, #fff 60%, var(--ember));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  transition-delay: 0.5s;
+}
+.cine-curtain[data-state="cover"] .cc-title > span {
+  transition-delay: 0.46s;
+  transition-duration: 0.9s;
+}
+.cine-curtain[data-state="cover"] .cc-line i {
+  transform: scaleX(0.72);
+  transition: transform 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s;
+}
+.cine-curtain[data-state="loaded"] .cc-line i {
+  transform: scaleX(1);
+  transition: transform 0.28s var(--ease-out);
+}
+.cine-curtain[data-state="loaded"] .cc-roll > span,
+.cine-curtain[data-state="loaded"] .cc-title > span {
+  transform: translateY(-110%);
+  transition: transform 0.42s var(--ease-io);
+}
+.cine-curtain[data-state="reveal"] .cc-body {
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
 /* =====================================================================
@@ -1196,6 +1303,274 @@ body {
 .cine[data-intro="done"] .cine-hero__loader {
   opacity: 0;
   pointer-events: none;
+}
+
+/* =====================================================================
+   First-load preloader: the mark is engraved line by line, then turns to chrome
+   ===================================================================== */
+.cine[data-boot] .cine-hero__loader,
+.cine[data-boot] .cine-hero__skip {
+  display: none;
+}
+.cine-pre {
+  position: fixed;
+  inset: 0;
+  z-index: 8500;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: calc(var(--gutter) + 6px) var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));
+  background: var(--ink);
+  color: var(--paper);
+  overflow: hidden;
+}
+.cine-pre::before {
+  /* the faintest floor light under the mark, so the black has depth */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(120vw, 1300px);
+  aspect-ratio: 2 / 1;
+  transform: translate(-50%, -34%);
+  background: radial-gradient(closest-side, rgba(217, 220, 224, 0.05), transparent 72%);
+  pointer-events: none;
+}
+.cine-pre__top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: rgba(241, 240, 235, 0.45);
+}
+.cine-pre__roll {
+  display: block;
+  overflow: hidden;
+}
+.cine-pre__roll > span {
+  display: block;
+  animation: pre-roll 1s var(--ease-out) 0.2s backwards;
+}
+@keyframes pre-roll {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+.cine-pre__center {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: clamp(26px, 5vh, 48px);
+}
+.cine-pre__mark {
+  position: relative;
+  height: clamp(170px, 36vh, 340px);
+  aspect-ratio: 929 / 1000;
+}
+.cine-pre__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cine-pre__guide path {
+  stroke: rgba(241, 240, 235, 0.07);
+  stroke-width: 1;
+}
+.cine-pre__lines path {
+  stroke: rgba(241, 240, 235, 0.85);
+  stroke-width: 0.9;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+/* the white emblem: same crop as the drawing, so it lands exactly on its lines */
+.cine-pre__chrome {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(100% 0 0 0);
+}
+.cine-pre__chrome img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.cine-pre__sheen {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: url("/cine/gwolf-g-white.webp") center / 100% 100% no-repeat;
+  mask: url("/cine/gwolf-g-white.webp") center / 100% 100% no-repeat;
+  /* on white, the passing light reads as a cool steel shadow band */
+  background: linear-gradient(105deg, transparent 40%, rgba(120, 128, 138, 0.55) 50%, transparent 60%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 120% 0;
+}
+.cine-pre[data-phase="full"] .cine-pre__chrome,
+.cine-pre[data-phase="gate"] .cine-pre__chrome,
+.cine-pre[data-phase="leave"] .cine-pre__chrome {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1s var(--ease-io);
+}
+.cine-pre[data-phase="full"] .cine-pre__sheen,
+.cine-pre[data-phase="gate"] .cine-pre__sheen {
+  background-position: -20% 0;
+  transition: background-position 1.2s var(--ease-io) 0.45s;
+}
+/* the engraving gives way to the metal it described */
+.cine-pre[data-phase="full"] .cine-pre__svg,
+.cine-pre[data-phase="gate"] .cine-pre__svg,
+.cine-pre[data-phase="leave"] .cine-pre__svg {
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-io) 0.3s;
+}
+
+/* enter with sound / quietly: only on a first visit with sound on */
+.cine-pre__gate {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 34px);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.6s, transform 0.8s var(--ease-out);
+}
+.cine-pre[data-phase="gate"] .cine-pre__gate {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.cine-pre__enter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  color: var(--paper);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.cine-pre__ring {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 1px solid rgba(241, 240, 235, 0.22);
+  transition: border-color 0.3s;
+}
+.cine-pre__ring::before {
+  /* a short arc of light orbiting the ring */
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 78%, rgba(241, 240, 235, 0.9) 92%, transparent 100%);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+  animation: pre-orbit 2.8s linear infinite;
+}
+.cine-pre__ring::after {
+  /* play glyph */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-left: 8px solid var(--paper);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  transform: translate(-35%, -50%);
+}
+@keyframes pre-orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cine-pre__enter:hover .cine-pre__ring,
+.cine-pre__enter:focus-visible .cine-pre__ring {
+  border-color: rgba(241, 240, 235, 0.5);
+}
+.cine-pre__quiet {
+  padding: 8px 0;
+  color: rgba(241, 240, 235, 0.5);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(241, 240, 235, 0.18);
+  cursor: pointer;
+  transition: color 0.3s, border-color 0.3s;
+}
+.cine-pre__quiet:hover,
+.cine-pre__quiet:focus-visible {
+  color: var(--paper);
+  border-color: rgba(241, 240, 235, 0.6);
+}
+
+/* one quiet line along the foot: label, hairline, count */
+.cine-pre__bottom {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 40px);
+  color: rgba(241, 240, 235, 0.45);
+}
+.cine-pre__track {
+  position: relative;
+  height: 1px;
+  background: rgba(241, 240, 235, 0.08);
+  overflow: hidden;
+}
+.cine-pre__track i {
+  position: absolute;
+  inset: 0;
+  background: rgba(241, 240, 235, 0.75);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.cine-pre__count {
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.cine-pre__count em {
+  font-style: normal;
+  color: rgba(241, 240, 235, 0.35);
+}
+
+/* leaving: type rolls away, the mark lifts into the dark, then the sheet lets go */
+.cine-pre[data-phase="leave"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s linear 0.7s;
+}
+.cine-pre[data-phase="leave"] .cine-pre__roll > span {
+  transform: translateY(-110%);
+  transition: transform 0.55s var(--ease-io);
+}
+.cine-pre[data-phase="leave"] .cine-pre__mark {
+  opacity: 0;
+  transform: translateY(-2%) scale(1.03);
+  transition: opacity 0.8s var(--ease-io) 0.12s, transform 1.2s var(--ease-out);
+}
+.cine-pre[data-phase="leave"] .cine-pre__gate,
+.cine-pre[data-phase="leave"] .cine-pre__track {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+@media (max-width: 600px) {
+  .cine-pre__top > :last-child {
+    display: none;
+  }
+  .cine-pre__gate {
+    flex-direction: column;
+    gap: 14px;
+  }
 }
 
 /* first-visit sound gate: waits in the dark so audio can start with the eyes */

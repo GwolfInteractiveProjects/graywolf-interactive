@@ -24,7 +24,7 @@ export default function HomePage({ services, projects, announcements }: HomePage
       <SiteHeader />
       <HashScroll />
       <main>
-        <Hero />
+        <Hero preload={projects.map((p) => p.cover).filter(Boolean)} />
         <Manifesto />
         <ServicesList services={services} />
         <ProcessLogo />

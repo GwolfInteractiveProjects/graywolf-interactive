@@ -2,6 +2,11 @@
 import { serviceCopy } from "./serviceCopy";
 import { projectChrome } from "./projectChrome";
 import { cineCopy } from "./cineCopy";
+import { aboutCopy } from "./pages/about";
+import { servicesHubCopy } from "./pages/servicesHub";
+import { serviceDetailCopy } from "./pages/serviceDetail";
+import { projectsHubCopy } from "./pages/projectsHub";
+import { projectDetailCopy } from "./pages/projectDetail";
 
 export const STORAGE_KEY = "gw-lang";
 export const SUPPORTED = ["tr", "en", "de", "es"] as const;
@@ -921,8 +926,8 @@ const baseTranslations: Record<Lang, Record<string, string>> = {
   };
 
 export const translations: Record<Lang, Record<string, string>> = {
-  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr, ...cineCopy.tr },
-  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en, ...cineCopy.en },
-  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de, ...cineCopy.de },
-  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es, ...cineCopy.es },
+  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr, ...cineCopy.tr, ...aboutCopy.tr, ...servicesHubCopy.tr, ...serviceDetailCopy.tr, ...projectsHubCopy.tr, ...projectDetailCopy.tr },
+  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en, ...cineCopy.en, ...aboutCopy.en, ...servicesHubCopy.en, ...serviceDetailCopy.en, ...projectsHubCopy.en, ...projectDetailCopy.en },
+  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de, ...cineCopy.de, ...aboutCopy.de, ...servicesHubCopy.de, ...serviceDetailCopy.de, ...projectsHubCopy.de, ...projectDetailCopy.de },
+  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es, ...cineCopy.es, ...aboutCopy.es, ...servicesHubCopy.es, ...serviceDetailCopy.es, ...projectsHubCopy.es, ...projectDetailCopy.es },
 };

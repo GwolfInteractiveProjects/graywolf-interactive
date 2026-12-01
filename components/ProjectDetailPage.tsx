@@ -1,132 +1,116 @@
 "use client";
 
+import "@/app/styles/pages/projectDetail.css";
 import PageShell from "@/components/cine/PageShell";
-import PageHero from "@/components/cine/PageHero";
-import CtaBand from "@/components/cine/CtaBand";
-import Edge from "@/components/cine/Edge";
+import PdOpening from "@/components/pages/projectDetail/PdOpening";
+import PdStory from "@/components/pages/projectDetail/PdStory";
+import PdHighlights from "@/components/pages/projectDetail/PdHighlights";
+import PdProcess from "@/components/pages/projectDetail/PdProcess";
+import PdNext from "@/components/pages/projectDetail/PdNext";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { pickList, pickText, storyParagraphs, type Project } from "@/lib/projectLocale";
 
+/** Cover of the next project: explicit when given, otherwise the covers' naming convention. */
+function nextCover(next: { href: string; cover?: string }) {
+  if (next.cover) return next.cover;
+  const slug = next.href.split("/").filter(Boolean).pop();
+  return slug ? `/assets/projects/${slug}-cover.webp` : null;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Case study, set like a magazine feature. */
 export default function ProjectDetailPage({
   project,
   next,
 }: {
   project: Project;
-  next?: { href: string; title: Project["title"] } | null;
+  next?: { href: string; title: Project["title"]; cover?: string } | null;
 }) {
   const { lang, t } = useI18n();
   const title = pickText(project.title, lang);
-  const lead = pickText(project.lead, lang);
-  const summary = pickText(project.summary, lang);
-  const process = pickText(project.process, lang);
+  const lead = pickText(project.lead, lang).trim();
+  const summary = storyParagraphs(pickText(project.summary, lang));
+  const process = pickText(project.process, lang).trim();
   const story = storyParagraphs(pickText(project.story, lang));
-  const cta = pickText(project.cta, lang);
+  const cta = pickText(project.cta, lang).trim();
   const tag = pickText(project.tag, lang);
   const highlights = pickList(project.highlights, lang);
   const desc = pickText(project.metaDesc, lang);
+  const issue = `${t("projectDetail.case")} · ${t("projectDetail.no")} ${pad(project.order || 1)}`;
+
+  let n = 0;
+  const chapters = [
+    summary.length ? { num: pad(++n), label: t("projects.summaryTitle"), paras: summary } : null,
+    story.length ? { num: pad(++n), label: t("projects.storyTitle"), paras: story } : null,
+  ].filter((c): c is { num: string; label: string; paras: string[] } => Boolean(c));
+  const hlNum = highlights.length ? pad(++n) : "";
+  const procNum = process ? pad(++n) : "";
+  const techNum = project.tech.length ? pad(++n) : "";
+
+  type Meta = { label: string; value: string; status?: string };
+  const meta = ([
+    tag ? { label: t("projectDetail.meta.type"), value: tag } : null,
+    project.platform ? { label: t("projectDetail.meta.platform"), value: project.platform } : null,
+    project.year ? { label: t("projectDetail.meta.year"), value: project.year } : null,
+    {
+      label: t("projectDetail.meta.status"),
+      value: t(`projects.status.${project.status}`),
+      status: project.status,
+    },
+    { label: t("projectDetail.meta.role"), value: t("projectDetail.roleValue") },
+  ] as (Meta | null)[]).filter((m): m is Meta => Boolean(m));
+
+  const backText = t("common.backProjects");
 
   return (
     <PageShell title={`${title} | G-Wolf Interactive`} desc={desc}>
-      <PageHero
-        back={{ href: "/projeler", text: t("common.backProjects") }}
-        label={tag || t("projects.title")}
+      <PdOpening
         title={title}
-        lead={lead}
+        kicker={issue}
+        backHref="/projeler"
+        backText={backText}
+        meta={meta}
         cover={project.cover}
         coverAlt={title}
-        meta={
-          <>
-            <span className={`pj-status pj-status--${project.status}`}>
-              <i aria-hidden="true" />
-              {t(`projects.status.${project.status}`)}
-            </span>
-            {project.year ? <span>{project.year}</span> : null}
-            {project.platform ? <span>{project.platform}</span> : null}
-          </>
-        }
+        caption={`${t("projectDetail.fig")} 01 — ${t("projectDetail.figCover")} · ${title}${project.year ? `, ${project.year}` : ""}`}
       />
 
-      {summary || highlights.length ? (
-        <section className="dt-prose" data-theme="light">
-          <Edge tone="paper" shape="shard" />
-          <div className="cine-wrap dt-prose__grid">
-            <p className="cine-label mono">
-              <span className="cine-label__num">01</span> {t("projects.summaryTitle")}
-            </p>
-            {summary ? (
-              <p className="dt-prose__big" data-reveal>
-                {summary}
-              </p>
-            ) : null}
-            {highlights.length ? (
-              <div className="dt-prose__small" data-reveal>
-                <p className="mono dt-offer__get">{t("projects.highlightsTitle")}</p>
-                <ul className="dt-list dt-list--ink">
-                  {highlights.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        </section>
+      <PdStory
+        lead={lead}
+        quoteBy={t("projectDetail.quoteBy")}
+        chapters={chapters}
+        plate={project.cover}
+        plateCaption={`${t("projectDetail.fig")} 02 — ${t("projectDetail.figPlate")}${tag ? ` · ${tag}` : ""}`}
+      />
+
+      {highlights.length ? (
+        <PdHighlights num={hlNum} label={t("projects.highlightsTitle")} lead={t("projectDetail.hlLead")} items={highlights} />
       ) : null}
 
-      {project.gallery.length ? (
-        <section className="dt-gallery" data-theme="dark">
-          <Edge tone="ink" shape="shard" />
-          <div className="cine-wrap dt-gallery__grid">
-            {project.gallery.map((src, i) => (
-              <figure key={src} className="dt-gallery__item" data-reveal style={{ ["--i" as string]: i }}>
-                <img src={src} alt="" width={800} height={450} loading="lazy" />
-              </figure>
-            ))}
-          </div>
-        </section>
+      {process || project.tech.length || cta ? (
+        <PdProcess
+          num={procNum}
+          label={t("projects.processTitle")}
+          process={process}
+          techNum={techNum}
+          techLabel={t("projects.techTitle")}
+          tech={project.tech}
+          cta={cta}
+          ctaText={t("common.contactCta")}
+          ctaHref="/?topic=product#iletisim"
+        />
       ) : null}
 
-      <section className="dt-stack" data-theme="dark">
-        {project.gallery.length ? null : <Edge tone="ink" shape="dome" />}
-        <div className="cine-wrap dt-stack__grid">
-          {project.tech.length ? (
-            <div data-reveal>
-              <p className="cine-label mono">
-                <span className="cine-label__num">02</span> {t("projects.techTitle")}
-              </p>
-              <ul className="dt-tags">
-                {project.tech.map((item) => (
-                  <li key={item} className="mono">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {process ? (
-            <div data-reveal>
-              <p className="cine-label mono">
-                <span className="cine-label__num">03</span> {t("projects.processTitle")}
-              </p>
-              <p className="dt-stack__text">{process}</p>
-            </div>
-          ) : null}
-          {story.length ? (
-            <div className="dt-story" data-reveal>
-              <p className="cine-label mono">
-                <span className="cine-label__num">04</span> {t("projects.storyTitle")}
-              </p>
-              {story.map((para) => (
-                <p key={para}>{para}</p>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </section>
-
-      <CtaBand
-        text={cta || t("projects.hub.cta")}
-        href="/?topic=product#iletisim"
-        next={next ? { href: next.href, label: pickText(next.title, lang) } : undefined}
+      <PdNext
+        href={next ? next.href : "/projeler"}
+        title={next ? pickText(next.title, lang) : t("projects.more")}
+        cover={next ? nextCover(next) : null}
+        label={next ? t("projectDetail.next") : t("projectDetail.end")}
+        hint={next ? t("projectDetail.nextHint") : t("projects.more")}
+        backHref="/projeler"
+        backText={backText}
+        issue={issue}
       />
     </PageShell>
   );

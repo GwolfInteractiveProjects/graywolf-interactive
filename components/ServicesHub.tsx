@@ -1,31 +1,25 @@
 "use client";
 
 import PageShell from "@/components/cine/PageShell";
-import PageHero from "@/components/cine/PageHero";
-import ServicesList from "@/components/cine/ServicesList";
-import CtaBand from "@/components/cine/CtaBand";
-import { useI18n } from "@/components/providers/I18nProvider";
 import type { ServiceCard } from "@/lib/content";
+import ShHero from "@/components/pages/servicesHub/ShHero";
+import ShTrack from "@/components/pages/servicesHub/ShTrack";
+import ShModels from "@/components/pages/servicesHub/ShModels";
+import ShFaq from "@/components/pages/servicesHub/ShFaq";
+import ShClosing from "@/components/pages/servicesHub/ShClosing";
+import "@/app/styles/pages/servicesHub.css";
 
+/** /hizmetler — the capabilities atlas: index hero, pinned discipline track, models, FAQ, close. */
 export default function ServicesHub({ services }: { services: ServiceCard[] }) {
-  const { t } = useI18n();
   return (
     <PageShell titleKey="services.hub.metaTitle" descKey="services.hub.metaDesc">
-      <PageHero
-        label={t("services.hub.eyebrow")}
-        title={t("services.hub.title")}
-        lead={t("services.hub.lead")}
-        meta={<span>{t("cine.hero.disciplines")}</span>}
-      />
-      <section className="ph-note" data-theme="dark">
-        <div className="cine-wrap">
-          <p className="ph-note__text" data-reveal>
-            {t("services.hub.body")}
-          </p>
-        </div>
-      </section>
-      <ServicesList services={services} showEdge={false} showHead={false} />
-      <CtaBand text={t("services.hub.cta")} />
+      <div className="sh">
+        <ShHero services={services} />
+        <ShTrack services={services} />
+        <ShModels />
+        <ShFaq />
+        <ShClosing count={services.length} />
+      </div>
     </PageShell>
   );
 }

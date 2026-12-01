@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { createTimeline, type Timeline } from "animejs";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { WOLF_DARK, WOLF_FINAL, type WolfUniforms } from "@/components/cine/WolfStage";
-import { scrollToTarget, useScrollFrame } from "@/lib/cine/scroll";
+import { getLenis, scrollToTarget, useScrollFrame } from "@/lib/cine/scroll";
 import {
   HOWL_MIN_GAP_MS,
   howl,
@@ -18,6 +18,7 @@ import {
   thunder,
 } from "@/lib/cine/sound";
 import SplitLine from "@/components/cine/SplitLine";
+import Preloader from "@/components/cine/Preloader";
 
 const WolfStage = dynamic(() => import("@/components/cine/WolfStage"), { ssr: false });
 
@@ -26,12 +27,16 @@ const SESSION_KEY = "gw-intro-seen";
 /** first visit plays the opening a little faster than authored; repeat visits much faster */
 const SPEED_FIRST = 1.4;
 const SPEED_REPEAT = 2.8;
+/** the preloader only greets a fresh document load; client navigation back home skips it */
+let booted = false;
+/** fetched by the preloader so the 3D process mark opens instantly further down */
+const BOOT_FILES = ["/cine/gwolf-g.glb", "/cine/gwolf-g-tex.webp"];
 
 /**
  * Opening scene: darkness → two red eyes → flames curling up → teal/red rims reveal
  * the steel wolf → title, header and scroll cue. Skippable; shorter on repeat visits.
  */
-export default function Hero() {
+export default function Hero({ preload = [] }: { preload?: string[] }) {
   const { t } = useI18n();
   const sectionRef = useRef<HTMLElement>(null);
   const values = useRef<WolfUniforms>({ ...WOLF_DARK });
@@ -48,6 +53,12 @@ export default function Hero() {
   const playTimer = useRef(0);
   const unmounted = useRef(false);
   const mountedAt = useRef(0);
+  /** the first-load preloader is up; the opening waits for it */
+  const [boot, setBoot] = useState(() => !booted);
+  const bootRef = useRef(!booted);
+  const bootRepeat = useRef(false);
+  /** the visitor has passed the preloader, so the opening may start as soon as the wolf is ready */
+  const enteredRef = useRef(false);
 
   const strike = useCallback((side: number) => {
     const v = values.current;
@@ -115,7 +126,15 @@ export default function Hero() {
     const root = document.querySelector<HTMLElement>("[data-intro]");
     if (root) root.dataset.intro = "playing";
     const deepLink = window.location.hash && window.location.hash !== "#anasayfa";
+    booted = true;
+    try {
+      bootRepeat.current = sessionStorage.getItem(SESSION_KEY) === "1";
+    } catch {
+      /* private mode */
+    }
     if (reduce || deepLink) {
+      bootRef.current = false;
+      setBoot(false);
       values.current = { ...WOLF_FINAL };
       finish();
     } else {
@@ -125,7 +144,7 @@ export default function Hero() {
     }
     unmounted.current = false;
     mountedAt.current = performance.now();
-    // safety net: never trap the visitor behind the intro
+    // safety net: never trap the visitor behind the intro (the preloader already waits up to 15 s)
     const guard = window.setTimeout(() => {
       if (!readyRef.current) {
         values.current = { ...WOLF_FINAL };
@@ -133,7 +152,7 @@ export default function Hero() {
         setGlFailed(true);
         finish();
       }
-    }, 6000);
+    }, bootRef.current ? 16000 : 6000);
     return () => {
       unmounted.current = true;
       window.clearTimeout(guard);
@@ -241,6 +260,7 @@ export default function Hero() {
       readyRef.current = true;
       document.querySelector<HTMLElement>("[data-intro]")?.setAttribute("data-loaded", "true");
       if (!ok) {
+        setProgress(1);
         glFailedRef.current = true;
         setGlFailed(true);
         values.current = { ...WOLF_FINAL };
@@ -248,6 +268,12 @@ export default function Hero() {
         return;
       }
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // the preloader owns the start: it opens (or asks to enter) once everything is in
+      if (bootRef.current && !enteredRef.current) return;
+      if (enteredRef.current) {
+        playTimer.current = window.setTimeout(play, 250);
+        return;
+      }
       // start at the same moment whether the art came from the network or the cache
       const since = performance.now() - mountedAt.current;
       let seen = false;
@@ -270,6 +296,53 @@ export default function Hero() {
     },
     [finish, play],
   );
+
+  // the preloader is leaving: start the opening under it (its first second is pure darkness)
+  const bootEnter = useCallback(
+    (withSound: boolean | null) => {
+      enteredRef.current = true;
+      if (doneRef.current) return;
+      if (withSound === false) setSound(false);
+      const go = () => {
+        if (readyRef.current && !glFailedRef.current) playTimer.current = window.setTimeout(play, 250);
+      };
+      if (withSound) void primeAudio().then(go);
+      else go();
+    },
+    [play],
+  );
+
+  const bootGone = useCallback(() => {
+    bootRef.current = false;
+    setBoot(false);
+  }, []);
+
+  const needGate = useCallback(() => {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(SESSION_KEY) === "1";
+    } catch {
+      /* private mode */
+    }
+    return !seen && isSoundOn() && !isAudioRunning();
+  }, []);
+
+  // no scrolling under the preloader
+  useEffect(() => {
+    if (!boot) return;
+    const root = document.querySelector<HTMLElement>("[data-intro]");
+    root?.setAttribute("data-boot", "");
+    const html = document.documentElement;
+    html.style.overflow = "hidden";
+    // the smooth scroller is created after this effect on a first load: stop it a frame later
+    const id = requestAnimationFrame(() => getLenis()?.stop());
+    return () => {
+      cancelAnimationFrame(id);
+      getLenis()?.start();
+      html.style.overflow = "";
+      root?.removeAttribute("data-boot");
+    };
+  }, [boot]);
 
   // scroll exit: the wolf recedes and darkens as the page takes over
   useScrollFrame((vh) => {
@@ -302,6 +375,18 @@ export default function Hero() {
             onReady={onReady}
           />
         )}
+
+        {boot ? (
+          <Preloader
+            wolf={progress}
+            files={BOOT_FILES}
+            images={preload}
+            repeat={bootRepeat.current}
+            needGate={needGate}
+            onEnter={bootEnter}
+            onGone={bootGone}
+          />
+        ) : null}
 
         <div className="cine-hero__loader" aria-hidden="true">
           <span className="mono">{t("cine.loading")}</span>
