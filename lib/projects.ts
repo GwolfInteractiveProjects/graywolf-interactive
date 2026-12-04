@@ -91,6 +91,12 @@ function parseProject(file: string, raw: string): Project | null {
   const front = data as Record<string, unknown>;
   const slug = asString(front.slug, file.replace(/\.md$/, ""));
   if (!slug || slug.startsWith("_")) return null;
+  // a slug becomes a URL segment in four languages: a dot would read as a file extension (no
+  // language prefix, no page), so only lowercase letters, digits and hyphens
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    console.error(`[projects] ${file}: slug "${slug}" may only use a-z, 0-9 and "-"; skipped`);
+    return null;
+  }
 
   const storyTr = content.trim();
   const story = localizedText(front, "story", storyTr);

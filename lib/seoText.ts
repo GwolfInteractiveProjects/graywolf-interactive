@@ -10,7 +10,9 @@ const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 export function clip(text: string, max = 160) {
   const s = oneLine(text);
   if (s.length <= max) return s;
-  const cut = s.slice(0, s.lastIndexOf(" ", max - 1));
+  // no space to cut at (a long URL, CJK text): cut hard rather than return the whole string
+  const at = s.lastIndexOf(" ", max - 1);
+  const cut = s.slice(0, at > 0 ? at : max - 1);
   return `${cut.replace(/[\s,;:—–-]+$/, "")}…`;
 }
 

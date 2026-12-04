@@ -266,6 +266,11 @@ test("every language has its own address", async ({ page, request }) => {
     expect(en).toContain(`hrefLang="${l}" href="https://gwolfinteractive.com${href}"`);
   }
 
+  // a missing page answers 404 in every language
+  for (const missing of ["/hizmetler/yok", "/en/nope", "/de/projeler/yok"]) {
+    expect((await request.get(missing)).status(), missing).toBe(404);
+  }
+
   // /tr is not an address of its own
   const tr = await request.get("/tr/projeler", { maxRedirects: 0 });
   expect(tr.status()).toBe(308);

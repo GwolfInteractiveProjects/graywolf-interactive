@@ -24,5 +24,5 @@ export function middleware(req: NextRequest) {
 export const config = {
   // pages only: not the API, the CMS, Next's own files or anything with a file extension
   // (robots.txt, sitemap.xml, llms.txt, images, the manifest)
-  matcher: ["/((?!api|admin|_next|.*\\.[a-zA-Z0-9]+$).*)"],
+  matcher: ["/((?!(?:api|admin|_next)(?:/|$)|.*\\.[a-zA-Z0-9]+$).*)"],
 };

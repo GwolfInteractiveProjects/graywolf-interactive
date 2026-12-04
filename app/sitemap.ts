@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { execFileSync } from "node:child_process";
 import type { MetadataRoute } from "next";
 import { getProjects } from "@/lib/projects";
 import { SERVICE_PAGES } from "@/lib/services";
@@ -7,18 +6,31 @@ import { DEFAULT_LANG } from "@/lib/i18n/locale";
 import { SUPPORTED } from "@/lib/i18n/translations";
 import { abs, url } from "@/lib/seo";
 
-/** when a source file last changed, so crawlers revisit what actually moved */
-function changed(...files: string[]) {
-  const times = files
-    .map((f) => {
-      try {
-        return fs.statSync(path.join(process.cwd(), f)).mtime.getTime();
-      } catch {
-        return 0;
-      }
-    })
-    .filter(Boolean);
-  return times.length ? new Date(Math.max(...times)) : new Date();
+/**
+ * When the page's sources last changed, from git: a file's mtime on a fresh deploy checkout is the
+ * clone time, which would stamp every page "changed today" on every deploy, and search engines
+ * stop trusting a lastmod that is always now. Without full history (Vercel clones shallowly) the
+ * date is left out rather than guessed; set VERCEL_DEEP_CLONE=true to have it.
+ */
+const fullHistory = (() => {
+  try {
+    return execFileSync("git", ["rev-parse", "--is-shallow-repository"], { encoding: "utf8" }).trim() === "false";
+  } catch {
+    return false;
+  }
+})();
+
+function changed(...files: string[]): Date | undefined {
+  if (!fullHistory) return undefined;
+  try {
+    const out = execFileSync("git", ["log", "-1", "--format=%cI", "--", ...files], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+    }).trim();
+    return out ? new Date(out) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -38,7 +50,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const lastModified = changed(...sources, ...copy);
     return SUPPORTED.map((l) => ({
       url: url(p, l),
-      lastModified,
+      ...(lastModified ? { lastModified } : {}),
       changeFrequency: freq,
       priority,
       alternates: { languages },
