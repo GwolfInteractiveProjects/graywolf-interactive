@@ -1,7 +1,7 @@
 backend:
   # Vercel üzerinde Decap için GitHub backend kullanın.
   name: github
-  repo: GwolfInteractive/graywolf-interactive
+  repo: GwolfInteractiveProjects/graywolf-interactive
   branch: main
 
 # Yerel içerik düzenleme (npx decap-server ile):

@@ -4661,3 +4661,51 @@ li:nth-child(even) .pl-card__meter span.is-on {
     border-color: CanvasText;
   }
 }
+
+/* ------------------------------------------------------------------ 404 */
+.cine-404 {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: calc(var(--header-h) + 40px) var(--gutter) 80px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.cine-404__code {
+  margin: 0;
+  color: var(--steel-2);
+  font: 500 0.75rem/1 var(--ff-mono), ui-monospace, monospace;
+  letter-spacing: 0.2em;
+}
+.cine-404__title {
+  margin: 0;
+  font-family: var(--ff-display), sans-serif;
+  font-size: clamp(2.4rem, 7vw, 6.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.cine-404__line {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--steel-1);
+}
+.cine-404__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin-top: 12px;
+}
+.cine-404__alt {
+  color: var(--steel-1);
+  font: 500 0.75rem/1 var(--ff-mono), ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cine-404__alt:hover,
+.cine-404__alt:focus-visible {
+  color: var(--teal);
+}

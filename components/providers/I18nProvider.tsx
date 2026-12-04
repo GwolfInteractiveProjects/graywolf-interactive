@@ -38,6 +38,9 @@ function savedLang(): Lang | null {
   return null;
 }
 
+/** the remembered language is applied once per page load, not on every remount of the tree */
+let savedChecked = false;
+
 /** the current page in another language: same path, query and hash under that language's prefix */
 function pageIn(lang: Lang) {
   const { path } = splitLocale(window.location.pathname);
@@ -134,9 +137,15 @@ export function I18nProvider({ lang, children }: { lang: Lang; children: ReactNo
   );
 
   useEffect(() => {
+    // on load only: after that the URL is the choice. The provider remounts when the language
+    // segment changes (the switch, Back), and a page reached with Back/Forward is where the
+    // visitor chose to go, so neither moves them.
+    if (savedChecked) return;
+    savedChecked = true;
+    const nav = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type === "back_forward") return;
     const saved = savedLang();
     if (saved && saved !== lang) router.replace(pageIn(saved), { scroll: false });
-    // on load only: after that the URL is the choice
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

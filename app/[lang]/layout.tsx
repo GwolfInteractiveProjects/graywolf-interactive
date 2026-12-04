@@ -82,8 +82,6 @@ export function generateStaticParams() {
   return SUPPORTED.map((lang) => ({ lang }));
 }
 
-export const dynamicParams = false;
-
 export default async function RootLayout({
   children,
   params,
