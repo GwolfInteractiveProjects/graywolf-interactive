@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
-import { getServiceOffers } from "@/lib/services";
+import { getServiceOffers, SERVICE_PAGES } from "@/lib/services";
 import { getProjects as readProjects } from "@/lib/projects";
 import type { Project } from "@/lib/projectLocale";
 
@@ -65,9 +65,15 @@ function asDate(value: unknown) {
 export function getServices(): ServiceCard[] {
   return readMarkdownDir("content/hizmetler")
     .filter(({ data }) => asBool(data.published, true))
+    .map(({ file, data }) => ({
+      data,
+      slug: String(data.slug || file.replace(/\.md$/, "")),
+    }))
+    // Only services with a static route under app/hizmetler/<slug> (one per SERVICE_PAGES
+    // key) get a card; a CMS-only entry would link to a 404.
+    .filter(({ slug }) => Object.prototype.hasOwnProperty.call(SERVICE_PAGES, slug))
     .sort((a, b) => Number(a.data.order ?? 99) - Number(b.data.order ?? 99))
-    .map(({ file, data }) => {
-      const slug = String(data.slug || file.replace(/\.md$/, ""));
+    .map(({ slug, data }) => {
       const i18n = SERVICE_I18N[slug];
       return {
         slug,

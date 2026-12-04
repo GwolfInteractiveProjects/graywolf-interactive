@@ -19,7 +19,7 @@ collections:
     label: Hizmetler
     label_singular: Hizmet
     folder: content/hizmetler
-    create: true
+    create: false
     slug: "{{slug}}"
     extension: md
     format: frontmatter

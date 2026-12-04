@@ -6,9 +6,10 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
+import { localizePath, splitLocale } from "@/lib/i18n/locale";
 import {
   FLAG_SVG,
   LANG_LABELS,
@@ -26,19 +27,21 @@ type I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-function detectLang(): Lang {
+/** the language the visitor picked earlier with the switch, if any */
+function savedLang(): Lang | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && (SUPPORTED as readonly string[]).includes(saved)) {
-      return saved as Lang;
-    }
+    if (saved && (SUPPORTED as readonly string[]).includes(saved)) return saved as Lang;
   } catch {
     /* ignore */
   }
-  const nav = (typeof navigator !== "undefined" ? navigator.language : "tr")
-    .slice(0, 2)
-    .toLowerCase();
-  return (SUPPORTED as readonly string[]).includes(nav) ? (nav as Lang) : "tr";
+  return null;
+}
+
+/** the current page in another language: same path, query and hash under that language's prefix */
+function pageIn(lang: Lang) {
+  const { path } = splitLocale(window.location.pathname);
+  return localizePath(path, lang) + window.location.search + window.location.hash;
 }
 
 function applyDomI18n(t: (key: string) => string, lang: Lang) {
@@ -74,11 +77,13 @@ function applyDomI18n(t: (key: string) => string, lang: Lang) {
   const titleKey = titleHost?.getAttribute("data-i18n-title");
   if (titleKey) document.title = t(titleKey);
 
-  const metaDesc = document.querySelector('meta[name="description"]');
+  // Only pages that opt in with a [data-i18n-desc] host get their description
+  // rewritten; otherwise each page keeps the description it set itself.
   const descHost = document.querySelector("[data-i18n-desc]");
   const descKey = descHost?.getAttribute("data-i18n-desc");
-  if (metaDesc) {
-    metaDesc.setAttribute("content", t(descKey || "meta.description"));
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (descKey && metaDesc) {
+    metaDesc.setAttribute("content", t(descKey));
   }
 
   document.querySelectorAll(".lang-btn").forEach((btn) => {
@@ -96,9 +101,16 @@ function applyDomI18n(t: (key: string) => string, lang: Lang) {
   );
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("tr");
-  const [ready, setReady] = useState(false);
+/**
+ * The language is the URL's (/en/..., unprefixed for Turkish), so the server renders the page in
+ * it and crawlers see every language at its own address. The switch navigates to the same page
+ * in the other language and remembers the choice; a later visit that lands on another language's
+ * page (a shared link, a search result) is taken to the remembered one once, on load.
+ * The browser language is not used for this: crawlers render with an English browser, and they
+ * must be able to read the Turkish pages.
+ */
+export function I18nProvider({ lang, children }: { lang: Lang; children: ReactNode }) {
+  const router = useRouter();
 
   const t = useCallback(
     (key: string) => {
@@ -108,34 +120,33 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     [lang],
   );
 
-  const setLang = useCallback((next: Lang) => {
-    if (!(SUPPORTED as readonly string[]).includes(next)) return;
-    setLangState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      /* ignore */
-    }
+  const setLang = useCallback(
+    (next: Lang) => {
+      if (!(SUPPORTED as readonly string[]).includes(next)) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* ignore */
+      }
+      if (next !== lang) router.push(pageIn(next), { scroll: false });
+    },
+    [lang, router],
+  );
+
+  useEffect(() => {
+    const saved = savedLang();
+    if (saved && saved !== lang) router.replace(pageIn(saved), { scroll: false });
+    // on load only: after that the URL is the choice
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    setLangState(detectLang());
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
     applyDomI18n(t, lang);
-  }, [lang, t, ready, children]);
+  }, [lang, t, children]);
 
-  const value = useMemo(
-    () => ({ lang, setLang, t }),
-    [lang, setLang, t],
-  );
+  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
 
-  return (
-    <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
-  );
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n() {

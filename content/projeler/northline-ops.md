@@ -7,7 +7,7 @@ platform: Web
 year: "2026"
 order: 2
 published: true
-cover: /assets/service-saas.png
+cover: /assets/projects/northline-ops-cover.webp
 gallery: []
 lead: |
   Saha ekiplerinin görev, vardiya ve konumu tek yerden yönetmesi için tasarlanmış operasyon platformu. Şu an stüdyo konsepti — canlı müşteri yayını yok.
