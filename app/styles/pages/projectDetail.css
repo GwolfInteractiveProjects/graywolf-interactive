@@ -360,6 +360,7 @@
   letter-spacing: -0.05em;
   color: transparent;
   -webkit-text-stroke: 1px rgba(241, 240, 235, 0.24);
+  -webkit-user-select: none;
   user-select: none;
 }
 .pd-hl__text {
@@ -854,5 +855,9 @@
   }
   .pd-steps__rule {
     transform: none;
+  }
+  /* the scroll script that fades the caption in is off under reduced motion */
+  .pd-cover__cap {
+    opacity: 1;
   }
 }

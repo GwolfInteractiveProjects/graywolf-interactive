@@ -7,10 +7,12 @@ import { servicesHubCopy } from "./pages/servicesHub";
 import { serviceDetailCopy } from "./pages/serviceDetail";
 import { projectsHubCopy } from "./pages/projectsHub";
 import { projectDetailCopy } from "./pages/projectDetail";
+import { seoCopy } from "./seoCopy";
 
 export const STORAGE_KEY = "gw-lang";
-export const SUPPORTED = ["tr", "en", "de", "es"] as const;
-export type Lang = (typeof SUPPORTED)[number];
+// defined beside the URL helpers, which the middleware loads without these translations
+export { SUPPORTED, type Lang } from "./locale";
+import type { Lang } from "./locale";
 
 export const FLAG_SVG: Record<Lang, string> = {
     tr: `<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#E30A17"/><circle cx="14.5" cy="18" r="8.2" fill="#fff"/><circle cx="17.2" cy="18" r="6.5" fill="#E30A17"/><polygon fill="#fff" points="24.2,12.2 25.55,16.35 29.95,16.55 26.4,19.35 27.55,23.55 24.2,21.15 20.85,23.55 22,19.35 18.45,16.55 22.85,16.35"/></svg>`,
@@ -926,8 +928,8 @@ const baseTranslations: Record<Lang, Record<string, string>> = {
   };
 
 export const translations: Record<Lang, Record<string, string>> = {
-  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr, ...cineCopy.tr, ...aboutCopy.tr, ...servicesHubCopy.tr, ...serviceDetailCopy.tr, ...projectsHubCopy.tr, ...projectDetailCopy.tr },
-  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en, ...cineCopy.en, ...aboutCopy.en, ...servicesHubCopy.en, ...serviceDetailCopy.en, ...projectsHubCopy.en, ...projectDetailCopy.en },
-  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de, ...cineCopy.de, ...aboutCopy.de, ...servicesHubCopy.de, ...serviceDetailCopy.de, ...projectsHubCopy.de, ...projectDetailCopy.de },
-  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es, ...cineCopy.es, ...aboutCopy.es, ...servicesHubCopy.es, ...serviceDetailCopy.es, ...projectsHubCopy.es, ...projectDetailCopy.es },
+  tr: { ...baseTranslations.tr, ...serviceCopy.tr, ...projectChrome.tr, ...cineCopy.tr, ...aboutCopy.tr, ...servicesHubCopy.tr, ...serviceDetailCopy.tr, ...projectsHubCopy.tr, ...projectDetailCopy.tr, ...seoCopy.tr },
+  en: { ...baseTranslations.en, ...serviceCopy.en, ...projectChrome.en, ...cineCopy.en, ...aboutCopy.en, ...servicesHubCopy.en, ...serviceDetailCopy.en, ...projectsHubCopy.en, ...projectDetailCopy.en, ...seoCopy.en },
+  de: { ...baseTranslations.de, ...serviceCopy.de, ...projectChrome.de, ...cineCopy.de, ...aboutCopy.de, ...servicesHubCopy.de, ...serviceDetailCopy.de, ...projectsHubCopy.de, ...projectDetailCopy.de, ...seoCopy.de },
+  es: { ...baseTranslations.es, ...serviceCopy.es, ...projectChrome.es, ...cineCopy.es, ...aboutCopy.es, ...servicesHubCopy.es, ...serviceDetailCopy.es, ...projectsHubCopy.es, ...projectDetailCopy.es, ...seoCopy.es },
 };

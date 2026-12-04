@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import SplitLine from "@/components/cine/SplitLine";
 import { progressOf, useScrollFrame } from "@/lib/cine/scroll";
 

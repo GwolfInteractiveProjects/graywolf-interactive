@@ -193,7 +193,22 @@ export default function Cursor() {
       root.style.setProperty("--y", `${pos.y}px`);
       root.style.setProperty("--rx", `${follow.x}px`);
       root.style.setProperty("--ry", `${follow.y}px`);
-      raf = requestAnimationFrame(loop);
+
+      // everything has caught up with a still pointer: sleep until it moves, presses or the page
+      // scrolls, so an idle page leaves the main thread alone
+      const settled =
+        Math.abs(fx) + Math.abs(fy) + speed < 0.05 &&
+        Math.abs(goal.x - box.x) + Math.abs(goal.y - box.y) + Math.abs(goal.w - box.w) + Math.abs(goal.h - box.h) < 0.1 &&
+        Math.abs(fgoal.x - frame.x) + Math.abs(fgoal.y - frame.y) + Math.abs(fgoal.w - frame.w) + Math.abs(fgoal.h - frame.h) < 0.1 &&
+        Math.abs((rect ? 1 : 0) - lock) < 0.002 &&
+        window.scrollY === probedAt;
+      quiet = settled ? quiet + 1 : 0;
+      raf = quiet > 3 ? 0 : requestAnimationFrame(loop);
+    };
+    let quiet = 0;
+    const wake = () => {
+      quiet = 0;
+      if (!raf) raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
 
@@ -201,7 +216,15 @@ export default function Cursor() {
     document.addEventListener("pointerleave", onLeave);
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("pointerup", onUp);
+    for (const ev of ["pointermove", "pointerdown", "pointerup", "scroll"] as const) {
+      window.addEventListener(ev, wake, { passive: true });
+    }
+    document.addEventListener("pointerleave", wake);
     return () => {
+      for (const ev of ["pointermove", "pointerdown", "pointerup", "scroll"] as const) {
+        window.removeEventListener(ev, wake);
+      }
+      document.removeEventListener("pointerleave", wake);
       cancelAnimationFrame(raf);
       document.documentElement.classList.remove("has-cursor");
       window.removeEventListener("pointermove", onMove);

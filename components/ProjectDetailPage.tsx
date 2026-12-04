@@ -1,6 +1,7 @@
 "use client";
 
 import "@/app/styles/pages/projectDetail.css";
+import { projectDescription, projectTitle } from "@/lib/seoText";
 import PageShell from "@/components/cine/PageShell";
 import PdOpening from "@/components/pages/projectDetail/PdOpening";
 import PdStory from "@/components/pages/projectDetail/PdStory";
@@ -36,7 +37,8 @@ export default function ProjectDetailPage({
   const cta = pickText(project.cta, lang).trim();
   const tag = pickText(project.tag, lang);
   const highlights = pickList(project.highlights, lang);
-  const desc = pickText(project.metaDesc, lang);
+  const pageTitle = projectTitle(project, lang);
+  const desc = projectDescription(project, lang);
   const issue = `${t("projectDetail.case")} · ${t("projectDetail.no")} ${pad(project.order || 1)}`;
 
   let n = 0;
@@ -64,7 +66,7 @@ export default function ProjectDetailPage({
   const backText = t("common.backProjects");
 
   return (
-    <PageShell title={`${title} | G-Wolf Interactive`} desc={desc}>
+    <PageShell title={pageTitle} desc={desc}>
       <PdOpening
         title={title}
         kicker={issue}

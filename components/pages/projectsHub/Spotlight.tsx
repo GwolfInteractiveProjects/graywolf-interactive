@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are unoptimized site-wide (next.config); plain img keeps exact control of crop and transforms */
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useEffect, useRef } from "react";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { progressOf, useScrollFrame } from "@/lib/cine/scroll";

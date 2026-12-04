@@ -44,11 +44,17 @@ export default function PdHighlights({
       markDirty();
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // measuring sets the section height: do it on the next frame, not inside the observer
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     ro.observe(stage);
     ro.observe(track);
     wide.addEventListener("change", measure);
     return () => {
+      cancelAnimationFrame(frame);
       ro.disconnect();
       wide.removeEventListener("change", measure);
     };

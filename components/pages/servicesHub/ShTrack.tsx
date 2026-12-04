@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import type { ServiceCard } from "@/lib/content";
 import { SERVICE_PAGES } from "@/lib/services";

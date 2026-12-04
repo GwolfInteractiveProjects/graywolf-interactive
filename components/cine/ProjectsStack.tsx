@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import type { ProjectCard } from "@/lib/content";
 import { pickText } from "@/lib/projectLocale";
 import { markDirty, progressOf, useScrollFrame } from "@/lib/cine/scroll";
 import Edge from "@/components/cine/Edge";
+import { nameLang } from "@/components/pages/projectDetail/PdOpening";
 
 /** degrees between neighbouring projects around the cylinder */
 const STEP = 70;
@@ -171,7 +172,9 @@ export default function ProjectsStack({
                   </div>
                   <div className="pj-card__body">
                     {tag ? <p className="pj-card__tag mono">{tag}</p> : null}
-                    <h3 className="pj-card__title">{title}</h3>
+                    <h3 className="pj-card__title" lang={nameLang(title)}>
+                      {title}
+                    </h3>
                     <p className="pj-card__sum">{pickText(project.summary, lang) || pickText(project.lead, lang)}</p>
                   </div>
                 </Link>

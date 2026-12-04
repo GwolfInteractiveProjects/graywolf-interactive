@@ -139,6 +139,19 @@
   }
 }
 
+/* phones: the cover is as tall as what it says, and the statement grows to the width */
+@media (max-width: 599px) {
+  .ab2-hero {
+    min-height: 0;
+  }
+  .ab2-hero__wrap {
+    gap: 56px;
+  }
+  .ab2-hero .ab2-st {
+    font-size: 10.8vw;
+  }
+}
+
 /* the statement: light roman, a narrow cut, one wide heavy word and the mark set in the line */
 .ab2-st {
   font-family: var(--ff-display), sans-serif;

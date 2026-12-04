@@ -37,12 +37,15 @@ export function scrollToTarget(target: string | HTMLElement | number, immediate 
     lenisRef.scrollTo(target, { immediate, duration: 1.6 });
     return;
   }
+  // no Lenis means reduced motion (or no JS smoothing): jump instead of gliding
+  const still = immediate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior: ScrollBehavior = still ? "auto" : "smooth";
   if (typeof target === "number") {
-    window.scrollTo({ top: target, behavior: immediate ? "auto" : "smooth" });
+    window.scrollTo({ top: target, behavior });
     return;
   }
   const el = typeof target === "string" ? document.querySelector(target) : target;
-  el?.scrollIntoView({ behavior: immediate ? "auto" : "smooth" });
+  el?.scrollIntoView({ behavior });
 }
 
 /** Register a per-frame scroll listener (only fires when something moved). */

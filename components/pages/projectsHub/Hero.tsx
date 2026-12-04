@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are unoptimized site-wide (next.config); plain img keeps exact control of crop and transforms */
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useEffect, useRef } from "react";
 import SplitLine from "@/components/cine/SplitLine";
 import { useI18n } from "@/components/providers/I18nProvider";
@@ -11,6 +11,8 @@ import { pad2, yearSpan } from "./shared";
 
 /** how many times the plate set repeats on the drifting wall (the track loops at -50%) */
 const COPIES = 4;
+/** seconds the drift takes to pass one copy of the set */
+const DRIFT_S = 55;
 /** pointer parallax depth per plate in a set, in px at the pointer's full throw */
 const DEPTH = [16, 30, 22, 12, 26];
 
@@ -23,6 +25,8 @@ export default function Hero({ projects }: { projects: Project[] }) {
   const rootRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const depthRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const wallRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const st = useRef({ on: false, visible: true, tx: 0, ty: 0, x: 0, y: 0 });
 
   const count = pad2(projects.length);
@@ -66,6 +70,107 @@ export default function Hero({ projects }: { projects: Project[] }) {
       window.removeEventListener("pointermove", onMove);
     };
   }, []);
+
+  // the wall drifts left on its own and can be thrown either way by hand (mouse or touch);
+  // a drag never opens the plate it started on
+  useEffect(() => {
+    const wall = wallRef.current;
+    const track = trackRef.current;
+    if (!wall || !track) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let x = 0;
+    let vel = 0;
+    let hover = false;
+    let drag: { id: number; startX: number; lastX: number; lastT: number; moved: boolean } | null = null;
+    let suppressClick = false;
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const half = track.scrollWidth / 2;
+      if (!drag && st.current.visible) {
+        // one copy of the set every DRIFT_S seconds, paused under the pointer
+        const drift = reduce || hover ? 0 : half / DRIFT_S;
+        x += (vel - drift) * dt;
+        vel *= Math.pow(0.04, dt);
+        if (Math.abs(vel) < 2) vel = 0;
+      }
+      if (half > 0) {
+        x %= half;
+        if (x > 0) x -= half;
+      }
+      track.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      drag = { id: e.pointerId, startX: e.clientX, lastX: e.clientX, lastT: performance.now(), moved: false };
+      vel = 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.lastX;
+      if (!drag.moved && Math.abs(e.clientX - drag.startX) > 6) {
+        drag.moved = true;
+        wall.classList.add("is-drag");
+        try {
+          wall.setPointerCapture(e.pointerId);
+        } catch {
+          /* pointer already gone */
+        }
+      }
+      if (!drag.moved) return;
+      const now = performance.now();
+      x += dx;
+      vel = (dx / Math.max(1, now - drag.lastT)) * 1000 * 0.9;
+      drag.lastX = e.clientX;
+      drag.lastT = now;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) {
+        suppressClick = true;
+        // the click (if any) follows pointerup in the same task; never let it eat a later one
+        window.setTimeout(() => (suppressClick = false), 0);
+      }
+      // a hand that stopped before letting go does not throw
+      if (performance.now() - drag.lastT > 80) vel = 0;
+      drag = null;
+      wall.classList.remove("is-drag");
+    };
+    // window capture runs before the page-transition listener on document
+    const onClick = (e: MouseEvent) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      if (wall.contains(e.target as Node)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    const onEnter = () => (hover = true);
+    const onLeave = () => (hover = false);
+    wall.addEventListener("pointerdown", onDown);
+    wall.addEventListener("pointermove", onMove);
+    wall.addEventListener("pointerup", onUp);
+    wall.addEventListener("pointercancel", onUp);
+    wall.addEventListener("pointerenter", onEnter);
+    wall.addEventListener("pointerleave", onLeave);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      wall.removeEventListener("pointerdown", onDown);
+      wall.removeEventListener("pointermove", onMove);
+      wall.removeEventListener("pointerup", onUp);
+      wall.removeEventListener("pointercancel", onUp);
+      wall.removeEventListener("pointerenter", onEnter);
+      wall.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, [projects.length]);
 
   useScrollFrame(() => {
     const s = st.current;
@@ -125,8 +230,8 @@ export default function Hero({ projects }: { projects: Project[] }) {
         </div>
       </div>
 
-      <div className="pjh-wall" aria-label={t("projectsHub.hero.wall")} role="group">
-        <div className="pjh-wall__track">
+      <div className="pjh-wall" aria-label={t("projectsHub.hero.wall")} role="group" ref={wallRef}>
+        <div className="pjh-wall__track" ref={trackRef}>
           {plates.map(({ p, i, c }) => {
             const title = pickText(p.title, lang);
             const k = c * projects.length + i;

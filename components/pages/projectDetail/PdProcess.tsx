@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 
 /** Splits "a → b → c. Next: d" into stations plus the trailing note. */
 function parseProcess(text: string) {

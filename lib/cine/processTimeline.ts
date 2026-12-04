@@ -7,7 +7,7 @@
 export const INTRO_END = 0.12;
 export const STEP_LEN = (1 - INTRO_END) / 4;
 /** half-width of the facing window, as a share of the step */
-const WINDOW = 0.3;
+const WINDOW = 0.36;
 
 export type StepState = {
   /** -1 during the intro */

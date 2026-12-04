@@ -7,6 +7,7 @@ import { progressOf, useScrollFrame } from "@/lib/cine/scroll";
 import type { LogoStage } from "@/lib/cine/logo3d";
 import Edge from "@/components/cine/Edge";
 import { stepAt } from "@/lib/cine/processTimeline";
+import { weakGpu } from "@/lib/cine/gpu";
 
 /** where each callout sits: the mark swings to the other side of the frame for it */
 const SIDE: ("l" | "r")[] = ["l", "r", "r", "l"];
@@ -109,6 +110,8 @@ export default function ProcessLogo() {
     const start = () => {
       if (started) return;
       started = true;
+      // no real GPU: the flat mark stays in place
+      if (weakGpu()) return;
       import("@/lib/cine/logo3d")
         .then(({ createLogoStage }) =>
           createLogoStage(canvas, { reduced, onFrame: draw, onReady: () => !disposed && setReady(true) }),

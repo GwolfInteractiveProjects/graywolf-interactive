@@ -106,6 +106,7 @@ export default function ContactForm() {
             id="name"
             name="name"
             autoComplete="name"
+            maxLength={100}
             required
             data-i18n-placeholder="contact.namePh"
             placeholder="Adınız"
@@ -127,6 +128,7 @@ export default function ContactForm() {
             id="email"
             name="email"
             autoComplete="email"
+            maxLength={254}
             required
             data-i18n-placeholder="contact.emailPh"
             placeholder="ornek@email.com"
@@ -173,6 +175,7 @@ export default function ContactForm() {
           Mesaj
         </label>
         <textarea
+          maxLength={5000}
           id="message"
           name="message"
           rows={5}
@@ -190,11 +193,16 @@ export default function ContactForm() {
       </div>
       <button
         type="submit"
-        className="btn btn-primary"
-        data-i18n={status === "sending" ? "contact.sending" : "contact.submit"}
+        className="cine-btn cine-contact__submit"
         disabled={status === "sending"}
       >
-        {status === "sending" ? t("contact.sending") : t("contact.submit")}
+        <span className="cine-btn__txt">
+          <span>{status === "sending" ? t("contact.sending") : t("contact.submit")}</span>
+          <span aria-hidden="true">{status === "sending" ? t("contact.sending") : t("contact.submit")}</span>
+        </span>
+        <span className="cine-btn__arrow" aria-hidden="true">
+          →
+        </span>
       </button>
       <p
         className={`form-status${status === "success" ? " success" : ""}${status === "error" || status === "fail" ? " error" : ""}`}

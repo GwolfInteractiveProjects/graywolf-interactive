@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are unoptimized site-wide (next.config); the brand mark is a small framed plate */
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import Chapter from "./Chapter";
 import { ABOUT_FOUNDED } from "./AboutHero";

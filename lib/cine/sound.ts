@@ -107,7 +107,12 @@ function running() {
 }
 
 function onStateChange() {
-  if (!running()) return;
+  if (!running()) {
+    // iOS suspends or "interrupts" the context on screen lock and app switches: the next gesture
+    // has to resume it again
+    if (on) bindUnlock();
+    return;
+  }
   unbindUnlock();
   if (on && pendingHowlAt && performance.now() - pendingHowlAt < PENDING_HOWL_MS) {
     pendingHowlAt = 0;
@@ -209,7 +214,8 @@ function stopDrone() {
 }
 
 export function ignite() {
-  if (!on || !ctx || !fxBus) return;
+  // a suspended context does not advance time: queued one-shots would all fire at the unlock
+  if (!on || !ctx || !fxBus || !running()) return;
   const len = ctx.sampleRate * 1.6;
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
@@ -408,8 +414,8 @@ export function howl() {
 
 let noiseBuf: AudioBuffer | null = null;
 
-function getNoise(c: AudioContext) {
-  if (noiseBuf) return noiseBuf;
+function getNoise(c: BaseAudioContext) {
+  if (noiseBuf && noiseBuf.sampleRate === c.sampleRate) return noiseBuf;
   const len = Math.floor(c.sampleRate * 0.6);
   noiseBuf = c.createBuffer(1, len, c.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -417,10 +423,148 @@ function getNoise(c: AudioContext) {
   return noiseBuf;
 }
 
+let pinkBuf: AudioBuffer | null = null;
+/** softer, darker noise (≈ -3 dB/oct): air sounds made from it read as wind, not hiss */
+function getPink(c: BaseAudioContext) {
+  if (pinkBuf && pinkBuf.sampleRate === c.sampleRate) return pinkBuf;
+  const len = Math.floor(c.sampleRate * 0.8);
+  pinkBuf = c.createBuffer(1, len, c.sampleRate);
+  const d = pinkBuf.getChannelData(0);
+  // Paul Kellet's economy pink filter
+  let b0 = 0,
+    b1 = 0,
+    b2 = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.099046;
+    b1 = 0.963 * b1 + w * 0.2965164;
+    b2 = 0.57 * b2 + w * 1.0526913;
+    d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.18;
+  }
+  return pinkBuf;
+}
+
+let roomBuf: AudioBuffer | null = null;
+/** a short, dark stereo room: just enough tail that the slash sits in a space */
+function getRoom(c: BaseAudioContext) {
+  if (roomBuf && roomBuf.sampleRate === c.sampleRate) return roomBuf;
+  const len = Math.floor(c.sampleRate * 0.9);
+  roomBuf = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = roomBuf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / c.sampleRate;
+      // darker as it decays, like air absorbing the highs
+      const k = 0.35 + 0.5 * Math.exp(-t * 6);
+      lp += k * (Math.random() * 2 - 1 - lp);
+      d[i] = lp * Math.exp(-t * 7.5);
+    }
+  }
+  return roomBuf;
+}
+
 /**
- * Claw slash: a soft rush of air, then one quick bright tear per claw, a few ms apart,
- * swept from high to low and panned along the swipe. Kept short and low so it adds
- * texture without startling.
+ * Builds one claw slash into `dest`, starting at `now`. Kept apart from the live context so
+ * it can be rendered offline and measured.
+ */
+function buildSlash(c: BaseAudioContext, dest: AudioNode, now: number, fromX: number, toX: number, claws: number, force: number) {
+  const level = 0.6 + 0.4 * Math.max(0, Math.min(1, force));
+  const panOf = (x: number) => Math.max(-0.7, Math.min(0.7, (x * 2 - 1) * 0.7));
+  const pink = getPink(c);
+  const white = getNoise(c);
+
+  const dry = c.createGain();
+  dry.gain.value = 1;
+  const wet = c.createGain();
+  wet.gain.value = 0.28;
+  const room = c.createConvolver();
+  room.buffer = getRoom(c);
+  const pan = c.createStereoPanner ? c.createStereoPanner() : null;
+  if (pan) {
+    pan.pan.setValueAtTime(panOf(fromX), now);
+    pan.pan.linearRampToValueAtTime(panOf(toX), now + 0.18);
+    dry.connect(pan).connect(dest);
+  } else dry.connect(dest);
+  dry.connect(room).connect(wet).connect(dest);
+
+  // 1 — the swipe through the air: a dark, rounded whoosh that rises and falls away
+  {
+    const src = c.createBufferSource();
+    src.buffer = pink;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(260, now);
+    bp.frequency.exponentialRampToValueAtTime(1250, now + 0.075);
+    bp.frequency.exponentialRampToValueAtTime(320, now + 0.32);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.5 * level, now + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    src.connect(bp).connect(g).connect(dry);
+    src.start(now, Math.random() * 0.3, 0.36);
+  }
+
+  // 2 — one clean cut per claw: a soft-edged hiss with a falling resonant "shk" inside it,
+  // so each mark has a tone instead of raw static
+  for (let i = 0; i < claws; i++) {
+    const t = now + 0.05 + i * (0.024 + Math.random() * 0.008);
+    const air = c.createBufferSource();
+    air.buffer = white;
+    const hp = c.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 1800;
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(7000, t);
+    lp.frequency.exponentialRampToValueAtTime(2600, t + 0.09);
+    const ga = c.createGain();
+    const peak = (0.075 - i * 0.012) * level;
+    ga.gain.setValueAtTime(0.0001, t);
+    ga.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+    ga.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    air.connect(hp).connect(lp).connect(ga).connect(dry);
+    air.start(t, Math.random() * 0.4, 0.13);
+
+    const ring = c.createBufferSource();
+    ring.buffer = white;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 9;
+    const f = 3300 - i * 260 + Math.random() * 180;
+    bp.frequency.setValueAtTime(f, t);
+    bp.frequency.exponentialRampToValueAtTime(f * 0.62, t + 0.12);
+    const gr = c.createGain();
+    gr.gain.setValueAtTime(0.0001, t);
+    gr.gain.exponentialRampToValueAtTime(0.32 * level, t + 0.006);
+    gr.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    ring.connect(bp).connect(gr).connect(dry);
+    ring.start(t, Math.random() * 0.4, 0.16);
+  }
+
+  // 3 — weight as the surface splits: a short sub drop under the cuts
+  {
+    const t = now + 0.06;
+    const osc = c.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(92, t);
+    osc.frequency.exponentialRampToValueAtTime(44, t + 0.2);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.42 * level, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+    osc.connect(g).connect(dry);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  }
+
+  return [dry, wet, room] as AudioNode[];
+}
+
+/**
+ * Claw slash: a dark whoosh through the air, one tuned cut per claw a few ms apart, a short
+ * sub drop as the page splits, all in a small dark room and panned along the swipe.
  *
  * @param fromX swipe start, 0–1 across the screen
  * @param toX swipe end, 0–1 across the screen
@@ -429,94 +573,45 @@ function getNoise(c: AudioContext) {
  */
 export function slash(fromX: number, toX: number, claws = 3, force = 0.5) {
   if (!on || !ctx || !fxBus || !running()) return;
-  const c = ctx;
-  const now = c.currentTime + 0.005;
-  const noise = getNoise(c);
-  const level = 0.55 + 0.45 * Math.max(0, Math.min(1, force));
-  const panOf = (x: number) => Math.max(-0.8, Math.min(0.8, (x * 2 - 1) * 0.8));
+  const out = ctx.createGain();
+  out.gain.value = SLASH_GAIN;
+  out.connect(fxBus);
+  const nodes = buildSlash(ctx, out, ctx.currentTime + 0.005, fromX, toX, claws, force);
+  window.setTimeout(() => {
+    nodes.forEach((n) => n.disconnect());
+    out.disconnect();
+  }, 1400);
+}
 
-  const out = c.createGain();
-  // measured: peaks around -15 dBFS, well under the howl
-  out.gain.value = 1.9;
-  const dest: AudioNode = out;
-  if (c.createStereoPanner) {
-    const p = c.createStereoPanner();
-    p.pan.setValueAtTime(panOf(fromX), now);
-    p.pan.linearRampToValueAtTime(panOf(toX), now + 0.22);
-    out.connect(p).connect(fxBus);
-  } else out.connect(fxBus);
+/** overall slash level into the fx bus; measured offline: -14 dBFS peak on the hardest 4-claw swipe, -18 on a light one */
+const SLASH_GAIN = 0.58;
 
-  // the rush of air that carries the swipe
-  {
-    const src = c.createBufferSource();
-    src.buffer = noise;
-    src.playbackRate.value = 0.9 + Math.random() * 0.2;
-    const lp = c.createBiquadFilter();
-    lp.type = "bandpass";
-    lp.Q.value = 0.7;
-    lp.frequency.setValueAtTime(700, now);
-    lp.frequency.exponentialRampToValueAtTime(1800, now + 0.09);
-    lp.frequency.exponentialRampToValueAtTime(500, now + 0.28);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.09 * level, now + 0.06);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-    src.connect(lp).connect(g).connect(dest);
-    src.start(now, Math.random() * 0.2, 0.32);
-  }
-
-  // one clean tear per claw: bright, falling in pitch, very short
-  for (let i = 0; i < claws; i++) {
-    const t = now + 0.035 + i * (0.018 + Math.random() * 0.01);
-    const src = c.createBufferSource();
-    src.buffer = noise;
-    const hp = c.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 900;
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = 2.2;
-    const top = 5200 + Math.random() * 1400 - i * 350;
-    bp.frequency.setValueAtTime(top, t);
-    bp.frequency.exponentialRampToValueAtTime(top * 0.32, t + 0.15);
-    const g = c.createGain();
-    const peak = (0.16 - i * 0.02) * level;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-    src.connect(hp).connect(bp).connect(g).connect(dest);
-    src.start(t, Math.random() * 0.3, 0.2);
-  }
-
-  // a little grit as the surface gives way
-  {
-    const t = now + 0.04;
-    const src = c.createBufferSource();
-    src.buffer = noise;
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 2600;
-    bp.Q.value = 5;
-    const g = c.createGain();
-    const steps = 24;
-    const curve = new Float32Array(steps);
-    for (let k = 0; k < steps; k++) {
-      const env = Math.pow(1 - k / steps, 2);
-      curve[k] = (Math.random() > 0.55 ? 1 : 0.15) * env * 0.06 * level;
+/** dev only: render a slash offline and report its peak and RMS in dBFS */
+async function measureSlash(claws = 3, force = 0.6) {
+  const sr = 44100;
+  const oc = new OfflineAudioContext(2, Math.floor(sr * 1.3), sr);
+  const out = oc.createGain();
+  out.gain.value = SLASH_GAIN;
+  out.connect(oc.destination);
+  buildSlash(oc, out, 0.02, 0.2, 0.8, claws, force);
+  const buf = await oc.startRendering();
+  let peak = 0;
+  let sum = 0;
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < d.length; i++) {
+      const v = Math.abs(d[i]);
+      if (v > peak) peak = v;
+      sum += d[i] * d[i];
     }
-    g.gain.setValueAtTime(0, t);
-    g.gain.setValueCurveAtTime(curve, t, 0.14);
-    src.connect(bp).connect(g).connect(dest);
-    src.start(t, Math.random() * 0.3, 0.16);
   }
-
-  window.setTimeout(() => out.disconnect(), 700);
+  const db = (v: number) => Math.round(20 * Math.log10(Math.max(v, 1e-9)) * 10) / 10;
+  return { peak: db(peak), rms: db(Math.sqrt(sum / (buf.length * 2))) };
 }
 
 /** Distant thunder: a cracked transient, then a long low rumble. */
 export function thunder(pan = 0) {
-  if (!on || !ctx || !fxBus) return;
+  if (!on || !ctx || !fxBus || !running()) return;
   const c = ctx;
   const len = c.sampleRate * 3.2;
   const buf = c.createBuffer(1, len, c.sampleRate);
@@ -545,4 +640,9 @@ export function thunder(pan = 0) {
     src.connect(lp).connect(g).connect(fxBus);
   }
   src.start(c.currentTime + 0.25 + Math.random() * 0.4);
+}
+
+// dev handle: `await __gwMeasureSlash()` in the console while tuning the slash level
+if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
+  (window as unknown as { __gwMeasureSlash?: typeof measureSlash }).__gwMeasureSlash = measureSlash;
 }

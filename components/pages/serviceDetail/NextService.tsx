@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import type { ServicePageDef } from "@/lib/services";
 import { packLines, pad2 } from "./specData";

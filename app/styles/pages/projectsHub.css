@@ -53,7 +53,6 @@
   align-items: flex-start;
   gap: 0 clamp(10px, 1.4vw, 24px);
   margin-top: clamp(28px, 7vh, 96px);
-  will-change: transform;
 }
 .pjh-hero__title {
   margin: 0;
@@ -117,25 +116,28 @@
 }
 
 /* the wall: a row of framed plates drifting slowly to the left */
+/* the wall: a row of framed plates drifting slowly to the left, and draggable by hand
+   (Hero.tsx moves the track; vertical swipes still scroll the page) */
 .pjh-wall {
   margin-top: auto;
   padding-block: clamp(40px, 7vh, 96px) clamp(28px, 5vh, 64px);
   overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pjh-wall.is-drag {
+  cursor: grabbing;
+}
+.pjh-wall.is-drag .pjh-plate {
+  pointer-events: none;
 }
 .pjh-wall__track {
   display: flex;
   align-items: flex-start;
   width: max-content;
-  animation: pjh-drift 110s linear infinite;
-}
-.pjh-hero[data-run="false"] .pjh-wall__track,
-.pjh-wall:hover .pjh-wall__track {
-  animation-play-state: paused;
-}
-@keyframes pjh-drift {
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
+  will-change: transform;
 }
 
 .pjh-plate {
@@ -156,7 +158,13 @@
 }
 .pjh-plate__depth {
   display: block;
-  will-change: transform;
+}
+/* the pointer parallax (Hero.tsx) runs only with this same query: promote layers only then */
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .pjh-hero__titleWrap,
+  .pjh-plate__depth {
+    will-change: transform;
+  }
 }
 .pjh-plate__frame {
   display: block;
@@ -905,5 +913,29 @@
   .pjh-spot__veil,
   .pjh-spot__cap {
     opacity: 1;
+  }
+}
+
+/* phones: the hero is only as tall as its content, the wall follows the copy */
+@media (max-width: 720px) {
+  .pjh-hero {
+    min-height: 0;
+  }
+  .pjh-wall {
+    margin-top: 0;
+    padding-block: 36px 40px;
+  }
+  /* on a phone the plates are the picture: let each one take most of the screen width */
+  .pjh-plate {
+    --pw: 58vw;
+    --pg: 22px;
+  }
+  .pjh-plate[data-v="1"] {
+    --pw: 46vw;
+    margin-top: 44px;
+  }
+  .pjh-plate[data-v="2"] {
+    --pw: 72vw;
+    margin-top: 16px;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { wolfFragment, wolfVertex } from "@/components/cine/wolfShader";
+import { releaseContext, weakGpu } from "@/lib/cine/gpu";
 
 /** Plain numbers animated by the intro timeline and copied into the shader every frame. */
 export type WolfUniforms = {
@@ -86,6 +87,11 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
     let cleanup = () => {};
 
     (async () => {
+      // no real GPU (acceleration off, software driver): the still poster stands in
+      if (weakGpu()) {
+        cbRef.current.onReady?.(false);
+        return;
+      }
       let THREE: typeof import("three");
       try {
         THREE = await import("three");
@@ -148,6 +154,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         ]);
       } catch {
         renderer.dispose();
+        releaseContext(renderer, canvas);
         cbRef.current.onReady?.(false);
         return;
       }
@@ -155,6 +162,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         albedo.dispose();
         depth.dispose();
         renderer.dispose();
+        releaseContext(renderer, canvas);
         return;
       }
       albedo.colorSpace = THREE.NoColorSpace;
@@ -224,7 +232,10 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
           uniforms.uScale.value = 1.18;
           uniforms.uYOffset.value = -0.12;
         }
+        // setSize cleared the canvas: draw now so the empty buffer never reaches the screen
+        if (drawn) renderer.render(scene, camera);
       };
+      let drawn = false;
       resize();
       const ro = new ResizeObserver(resize);
       ro.observe(canvas);
@@ -239,6 +250,36 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         target.y = -((e.clientY / window.innerHeight) * 2 - 1);
       };
       window.addEventListener("pointermove", onMove, { passive: true });
+
+      // touch: a finger dragged across the hero turns the light and the depth with it. Touch
+      // events (passive) rather than pointer events, so they keep coming while the page also
+      // scrolls and the browser never has to choose between the two
+      let touchAt = -1e9;
+      let drag: { x: number; y: number; tx: number; ty: number } | null = null;
+      const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+      const onTouchStart = (e: TouchEvent) => {
+        const t = e.touches[0];
+        if (!t || e.touches.length > 1) return;
+        const r = canvas.getBoundingClientRect();
+        if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return;
+        drag = { x: t.clientX, y: t.clientY, tx: target.x, ty: target.y };
+        touchAt = lastPointer = performance.now();
+        if (!raf) raf = requestAnimationFrame(frame);
+      };
+      const onTouchMove = (e: TouchEvent) => {
+        const t = e.touches[0];
+        if (!drag || !t) return;
+        target.x = clamp(drag.tx + ((t.clientX - drag.x) / window.innerWidth) * 2.6, 1.3);
+        target.y = clamp(drag.ty - ((t.clientY - drag.y) / window.innerHeight) * 0.8, 0.7);
+        touchAt = lastPointer = performance.now();
+      };
+      const onTouchEnd = () => {
+        drag = null;
+      };
+      window.addEventListener("touchstart", onTouchStart, { passive: true });
+      window.addEventListener("touchmove", onTouchMove, { passive: true });
+      window.addEventListener("touchend", onTouchEnd, { passive: true });
+      window.addEventListener("touchcancel", onTouchEnd, { passive: true });
 
       let visible = true;
       const io = new IntersectionObserver(([entry]) => {
@@ -286,6 +327,12 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
           raf = requestAnimationFrame(frame);
           return;
         }
+        // reduced motion: time is frozen, so an idle frame would only redraw the same picture
+        const settled = Math.abs(target.x - mouse.x) < 0.002 && Math.abs(target.y - mouse.y) < 0.002;
+        if (still && !active && settled && lastRender > 0) {
+          raf = requestAnimationFrame(frame);
+          return;
+        }
         if (!active && now - lastRender < 31) {
           raf = requestAnimationFrame(frame);
           return;
@@ -315,13 +362,16 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
           }
         }
 
-        if (coarse) {
+        // on touch screens the light drifts by itself, except while (and shortly after) a finger
+        // has hold of it
+        if (coarse && !still && !drag && now - touchAt > 2600) {
           const tt = (now - start) / 1000;
           target.x = Math.sin(tt * 0.4) * 0.35;
           target.y = Math.cos(tt * 0.3) * 0.2;
         }
-        mouse.x += (target.x - mouse.x) * 0.05;
-        mouse.y += (target.y - mouse.y) * 0.05;
+        const follow = drag ? 0.14 : 0.05;
+        mouse.x += (target.x - mouse.x) * follow;
+        mouse.y += (target.y - mouse.y) * follow;
         uniforms.uMouse.value.set(mouse.x, mouse.y);
 
         let shaderTime = still ? 4.2 : (now - start) / 1000;
@@ -356,6 +406,7 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         uniforms.uTime.value = shaderTime;
 
         renderer.render(scene, camera);
+        drawn = true;
         raf = requestAnimationFrame(frame);
       }
 
@@ -368,12 +419,17 @@ export default function WolfStage({ values, onProgress, onReady, still = false, 
         ro.disconnect();
         io.disconnect();
         window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("touchstart", onTouchStart);
+        window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("touchcancel", onTouchEnd);
         document.removeEventListener("visibilitychange", onVis);
         material.dispose();
         mesh.geometry.dispose();
         albedo.dispose();
         depth.dispose();
         renderer.dispose();
+        releaseContext(renderer, canvas);
       };
     })();
 

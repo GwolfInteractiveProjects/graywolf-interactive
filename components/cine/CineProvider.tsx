@@ -40,7 +40,11 @@ export default function CineProvider({ children }: { children: ReactNode }) {
       const href = a.getAttribute("href") || "";
       let hash = "";
       if (href.startsWith("#")) hash = href;
-      else if (href.startsWith("/#") && window.location.pathname === "/") hash = href.slice(1);
+      else if (href.startsWith("/") && href.includes("#")) {
+        // "/#iletisim" or "/en#iletisim" while already on that page
+        const at = new URL(href, window.location.href);
+        if (at.pathname.replace(/\/$/, "") === window.location.pathname.replace(/\/$/, "") && !at.search) hash = at.hash;
+      }
       if (!hash || hash === "#") return;
       const target = document.querySelector(hash);
       if (!target) return;
@@ -50,10 +54,33 @@ export default function CineProvider({ children }: { children: ReactNode }) {
     };
     // capture phase: runs before next/link's own handler, so hash links get the smooth scroll
     document.addEventListener("click", onClick, true);
+    // no native drag ghost for pictures or for links wrapping them (Firefox ignores the CSS)
+    const onDragStart = (e: DragEvent) => {
+      const el = e.target as Element | null;
+      if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el?.closest?.("a")) e.preventDefault();
+    };
+    document.addEventListener("dragstart", onDragStart);
+    // no "save image as": the right-click menu is withheld on pictures, video and the WebGL
+    // stages, and anywhere on the hero (its wolf is a canvas over a photo). Text and plain links
+    // keep the browser menu.
+    const onContext = (e: MouseEvent) => {
+      const el = e.target as Element | null;
+      if (!el) return;
+      const media =
+        el instanceof HTMLImageElement ||
+        el instanceof HTMLVideoElement ||
+        el instanceof HTMLCanvasElement ||
+        el instanceof SVGImageElement ||
+        el.closest?.("picture, .cine-hero, [data-protect]");
+      if (media) e.preventDefault();
+    };
+    document.addEventListener("contextmenu", onContext);
 
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("click", onClick, true);
+      document.removeEventListener("dragstart", onDragStart);
+      document.removeEventListener("contextmenu", onContext);
       window.removeEventListener("scroll", onNative);
       window.removeEventListener("resize", onNative);
       lenis?.destroy();

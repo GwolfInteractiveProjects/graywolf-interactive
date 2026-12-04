@@ -124,7 +124,8 @@ export default function Hero({ preload = [] }: { preload?: string[] }) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setStill(reduce);
     const root = document.querySelector<HTMLElement>("[data-intro]");
-    if (root) root.dataset.intro = "playing";
+    // an effect that runs again (dev strict mode, fast refresh) must not reopen a finished intro
+    if (root) root.dataset.intro = doneRef.current ? "done" : "playing";
     const deepLink = window.location.hash && window.location.hash !== "#anasayfa";
     booted = true;
     try {
@@ -230,6 +231,8 @@ export default function Hero({ preload = [] }: { preload?: string[] }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") enter(false);
+      // a focused button (mute, skip, header) decides for itself through its own click
+      else if ((e.target as HTMLElement | null)?.closest?.("button, a")) return;
       else if (e.key === "Enter" || e.key === " ") enter(true);
     };
     window.addEventListener("pointerdown", onDown, true);
@@ -327,19 +330,36 @@ export default function Hero({ preload = [] }: { preload?: string[] }) {
     return !seen && isSoundOn() && !isAudioRunning();
   }, []);
 
-  // no scrolling under the preloader
+  // no scrolling under the preloader. The page keeps its scrollbar (hiding it would shift the
+  // layout when it comes back); wheel, touch and scroll keys are swallowed instead.
   useEffect(() => {
     if (!boot) return;
     const root = document.querySelector<HTMLElement>("[data-intro]");
     root?.setAttribute("data-boot", "");
-    const html = document.documentElement;
-    html.style.overflow = "hidden";
     // the smooth scroller is created after this effect on a first load: stop it a frame later
     const id = requestAnimationFrame(() => getLenis()?.stop());
+    const KEYS = new Set([" ", "PageDown", "PageUp", "End", "Home", "ArrowDown", "ArrowUp"]);
+    const block = (e: Event) => e.preventDefault();
+    const onKey = (e: KeyboardEvent) => {
+      // Space and Enter belong to the preloader's own buttons while it asks to enter
+      if ((e.target as HTMLElement | null)?.closest?.("button")) return;
+      if (KEYS.has(e.key)) e.preventDefault();
+    };
+    // a drag on the scrollbar itself still moves the page: hold it at the top
+    const onScroll = () => {
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+    };
+    window.addEventListener("wheel", block, { passive: false });
+    window.addEventListener("touchmove", block, { passive: false });
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(id);
+      window.removeEventListener("wheel", block);
+      window.removeEventListener("touchmove", block);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
       getLenis()?.start();
-      html.style.overflow = "";
       root?.removeAttribute("data-boot");
     };
   }, [boot]);
@@ -438,7 +458,16 @@ export default function Hero({ preload = [] }: { preload?: string[] }) {
           </h1>
 
           <div className="cine-hero__bottom">
-            <p className="cine-hero__sub">{t("hero.subtitle")}</p>
+            <div className="cine-hero__lead">
+              <p className="cine-hero__sub">{t("hero.subtitle")}</p>
+              {/* only where there is a cursor to flick; the claw marks are off on touch and with reduced motion */}
+              <p className="cine-hero__hint mono">
+                <svg viewBox="0 0 14 12" aria-hidden="true">
+                  <path d="M3.5 1 1 11M7.5 1 5 11M11.5 1 9 11" />
+                </svg>
+                {t("cine.clawHint")}
+              </p>
+            </div>
             <button type="button" className="cine-scroll" onClick={() => scrollToTarget("#manifesto")}>
               <span className="cine-scroll__line" aria-hidden="true" />
               <span className="mono">{t("cine.scroll")}</span>

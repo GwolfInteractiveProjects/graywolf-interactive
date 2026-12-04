@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { markDirty, useScrollFrame } from "@/lib/cine/scroll";
 import type { ServicePageDef } from "@/lib/services";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import type { ServiceCard } from "@/lib/content";
 import Edge from "@/components/cine/Edge";
@@ -40,7 +40,10 @@ export default function ServicesList({
             <li
               key={s.slug}
               className={`svc-row${active === i ? " is-active" : ""}`}
-              onPointerEnter={() => setActive(i)}
+              onPointerEnter={(e) => {
+                // a finger-down also fires pointerenter: only a hovering pointer opens a row
+                if (e.pointerType === "mouse" || e.pointerType === "pen") setActive(i);
+              }}
             >
               <Link href={s.href} className="svc-row__link">
                 <span className="svc-row__idx mono">0{i + 1}</span>

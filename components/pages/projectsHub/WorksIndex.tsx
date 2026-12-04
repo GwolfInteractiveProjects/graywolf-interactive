@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are unoptimized site-wide (next.config); plain img keeps exact control of crop and transforms */
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { markDirty, useScrollFrame } from "@/lib/cine/scroll";
@@ -27,6 +27,7 @@ export default function WorksIndex({ projects }: { projects: Project[] }) {
   const [shown, setShown] = useState<Filter>("all");
   const [phase, setPhase] = useState<Phase>("idle");
   const timers = useRef<number[]>([]);
+  const frames = useRef<number[]>([]);
 
   const [active, setActive] = useState<string | null>(null);
   const [prev, setPrev] = useState<string | null>(null);
@@ -70,11 +71,10 @@ export default function WorksIndex({ projects }: { projects: Project[] }) {
     sync();
     fine.addEventListener("change", sync);
     reduce.addEventListener("change", sync);
-    const pending = timers.current;
     return () => {
       fine.removeEventListener("change", sync);
       reduce.removeEventListener("change", sync);
-      pending.forEach((id) => window.clearTimeout(id));
+      clearPending();
     };
   }, []);
 
@@ -165,12 +165,19 @@ export default function WorksIndex({ projects }: { projects: Project[] }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  /** Cancels queued filter timeouts and frames. The arrays are emptied in place, never replaced. */
+  function clearPending() {
+    timers.current.forEach((id) => window.clearTimeout(id));
+    timers.current.length = 0;
+    frames.current.forEach((id) => cancelAnimationFrame(id));
+    frames.current.length = 0;
+  }
+
   function choose(next: Filter) {
     if (next === filter) return;
     setFilter(next);
     hide();
-    timers.current.forEach((id) => window.clearTimeout(id));
-    timers.current = [];
+    clearPending();
     if (st.current.reduce) {
       setShown(next);
       markDirty();
@@ -182,10 +189,14 @@ export default function WorksIndex({ projects }: { projects: Project[] }) {
         setShown(next);
         setPhase("in");
         // two frames so the entering rows paint in their start state before transitioning
-        requestAnimationFrame(() =>
+        frames.current.push(
           requestAnimationFrame(() => {
-            setPhase("idle");
-            markDirty();
+            frames.current.push(
+              requestAnimationFrame(() => {
+                setPhase("idle");
+                markDirty();
+              }),
+            );
           }),
         );
       }, OUT_MS),

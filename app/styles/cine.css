@@ -18,7 +18,9 @@
   --ember: #ff2a3a;
   --ember-deep: #d9101f;
 
-  --gutter: clamp(16px, 3.2vw, 48px);
+  /* the page is drawn edge to edge (viewport-fit: cover): in landscape on a notched phone the
+     side margin grows to the safe area so nothing sits under the notch; 0 everywhere else */
+  --gutter: max(clamp(16px, 3.2vw, 48px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --header-h: 84px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
@@ -47,10 +49,40 @@ body {
   color: var(--paper);
   -webkit-font-smoothing: antialiased;
 }
+/* a thin, quiet scrollbar that reads on both the ink and the paper sections */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138, 140, 146, 0.55) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(138, 140, 146, 0.55);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 140, 146, 0.85);
+}
 img,
 svg {
   display: block;
   max-width: 100%;
+}
+/* pictures are not picked up and dragged around by the mouse, and a long press on a phone
+   does not offer to save them */
+img,
+picture,
+video,
+canvas {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 a {
   color: inherit;
@@ -165,6 +197,32 @@ body {
   margin: 0;
 }
 
+/* Turkish capitals carry marks above (İ Ö Ü Ğ) and below (Ş Ç) the cap height. At the tight
+   leading the display type uses, those marks run into the line above or below, so wrapped
+   uppercase headings open up a little in Turkish. English keeps the tight leading. */
+html:lang(tr) :is(
+    .cine-h2,
+    .ph__title,
+    .cine-contact__title,
+    .svc-row__main,
+    .svc-row__ghost,
+    .pj-card__title,
+    .sh-panel__title,
+    .sh-faq__title,
+    .sh-close__title,
+    .sd-sec__title,
+    .sd-figs__title,
+    .sd-next__title,
+    .pjh-index__title,
+    .pjh-spot__title,
+    .pjh-close__title,
+    .ab2-pv__t,
+    .pd-hl__title,
+    .pd-next__title
+  ) {
+  line-height: var(--tr-lh, 1.06);
+}
+
 .cine-label {
   display: inline-flex;
   align-items: center;
@@ -212,21 +270,25 @@ body {
 }
 
 /* split / masked lines */
+/* the masks reach past the line box so Turkish marks (the dot of İ, Ö Ü Ğ above the caps,
+   the hooks of Ş Ç below) are not cut off; the negative margins keep the layout unchanged */
 .split-line {
   display: block;
   overflow: hidden;
-  padding-bottom: 0.06em;
-  margin-bottom: -0.06em;
+  padding-block: 0.16em 0.16em;
+  margin-block: -0.16em -0.16em;
 }
 .split-word {
   display: inline-block;
   overflow: hidden;
   vertical-align: top;
-  padding-bottom: 0.04em;
+  padding-block: 0.16em 0.16em;
+  margin-block: -0.16em -0.16em;
 }
 .split-word__in {
   display: inline-block;
-  transform: translate3d(0, 108%, 0) rotate(4deg);
+  /* far enough down that a mark above a cap stays hidden inside the taller mask */
+  transform: translate3d(0, 135%, 0) rotate(4deg);
   transform-origin: 0 100%;
   transition: transform 1.25s var(--ease-out);
   transition-delay: calc(var(--line, 0) * 110ms + var(--w, 0) * 60ms + var(--delay, 0ms));
@@ -260,6 +322,13 @@ body {
   isolation: isolate;
   transition: letter-spacing 0.6s var(--ease-out);
 }
+/* Safari < 16.2 has no color-mix(): a custom property holding one would void the ring
+   gradient, so give it the paper hairline the dark grounds use (light theme hides it) */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .cine-btn {
+    --btn-rest: rgba(241, 240, 235, 0.3);
+  }
+}
 /* the outline is a ring of light: at rest a quiet hairline with a teal/ember arc in it,
    on hover the arc runs round the pill */
 @property --btn-a {
@@ -274,7 +343,7 @@ body {
   border-radius: inherit;
   padding: 1px;
   background: conic-gradient(
-    from var(--btn-a),
+    from var(--btn-a, 0deg),
     var(--btn-rest),
     var(--btn-rest) 58%,
     var(--teal) 74%,
@@ -323,6 +392,7 @@ body {
   display: none;
 }
 [data-theme="light"] .cine-btn {
+  border-color: rgba(5, 5, 6, 0.3);
   border-color: color-mix(in srgb, currentColor 30%, transparent);
   transition: border-color 0.5s var(--ease-out);
 }
@@ -384,7 +454,10 @@ body {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 24px;
-  height: var(--header-h);
+  /* the bar keeps its height below the status bar when the page is drawn under it (inset 0
+     in a normal browser tab) */
+  height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   padding-inline: var(--gutter);
   color: var(--hfg);
   transition: transform 0.8s var(--ease-out), color 0.5s var(--ease-out), opacity 0.8s var(--ease-out);
@@ -397,7 +470,61 @@ body {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--hbg, var(--ink)) 78%, transparent), transparent);
   opacity: 0.9;
   pointer-events: none;
-  transition: background 0.5s;
+  transition:
+    background 0.5s,
+    opacity 0.5s;
+}
+/* no color-mix() (Safari < 16.2): plain tints. var() inside color-mix() is only rejected at
+   computed time, so a plain declaration placed before it would not survive the cascade */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .cine-header::before {
+    background: linear-gradient(to bottom, var(--hbg, var(--ink)), transparent);
+  }
+  .cine-header::after {
+    background: var(--hbg, var(--ink));
+    border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+  }
+}
+/* frosted floor once the page has scrolled: tinted to the section below, with a hairline */
+.cine-header::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--hbg, var(--ink)) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--hfg) 10%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.25s var(--ease-out),
+    background 0.5s;
+}
+.cine-header[data-solid="true"]::after {
+  opacity: 1;
+}
+.cine-header[data-solid="true"]::before {
+  opacity: 0;
+}
+/* over the open (and the closing) menu the bar has no floor and no shade: the sheet is ink */
+html.menu-open .cine-header::before,
+html.menu-open .cine-header::after {
+  opacity: 0;
+  transition: none;
+}
+/* closing: floor and type come back together, once the shrinking circle has left the bar */
+html.menu-closing .cine-header::before,
+html.menu-closing .cine-header::after {
+  /* in one step: a half-faded floor over the ink sheet would read as a grey band */
+  transition: opacity 0s linear 0.48s;
+}
+/* closing: the type keeps its light colour until the shrinking circle has passed the bar */
+html.menu-closing .cine-header {
+  transition:
+    transform 0.8s var(--ease-out),
+    color 0.2s var(--ease-out) 0.4s,
+    opacity 0.8s var(--ease-out);
 }
 .cine-header[data-theme="light"] {
   --hfg: var(--ink);
@@ -410,6 +537,12 @@ html.menu-open .cine-header {
   --hfg: var(--paper);
   --hbg: var(--ink);
   transform: none;
+  /* turn light only once the sheet has grown across the bar, so the logo never shows white on
+     a light page while the circle is still small */
+  transition:
+    transform 0.8s var(--ease-out),
+    color 0.3s var(--ease-out) 0.44s,
+    opacity 0.8s var(--ease-out);
 }
 
 .cine-header__brand {
@@ -535,7 +668,6 @@ html.menu-open .cine-header {
   opacity: 1;
   color: var(--teal);
   transform: translateY(-2px);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--teal) 80%, transparent);
 }
 .cine-link__txt {
   position: relative;
@@ -554,11 +686,8 @@ html.menu-open .cine-header {
   left: 0;
   top: 100%;
   white-space: nowrap;
-  background: linear-gradient(90deg, var(--teal), #ffffff 55%, var(--ember));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--teal) 45%, transparent));
+  /* the rolled-in copy keeps the header's own ink, so it reads on dark and light sections */
+  color: inherit;
 }
 .cine-link__roll {
   transition: transform 0.6s var(--ease-out);
@@ -570,6 +699,12 @@ html.menu-open .cine-header {
 .cine-link.is-active .cine-link__idx {
   color: var(--teal);
   opacity: 1;
+}
+/* bright teal is too faint on paper: deepen it on light sections */
+.cine-header[data-theme="light"] .cine-link:hover .cine-link__idx,
+.cine-header[data-theme="light"] .cine-link:focus-visible .cine-link__idx,
+.cine-header[data-theme="light"] .cine-link.is-active .cine-link__idx {
+  color: #0b7f88;
 }
 
 .cine-header__tools {
@@ -631,14 +766,11 @@ html.menu-open .cine-header {
   background: color-mix(in srgb, currentColor 7%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
 }
-.cine-sound:hover .cine-sound__bars i {
-  height: 8px;
-}
 .cine-sound:not(.is-on) .cine-sound__label {
   opacity: 0.55;
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--ember) 80%, transparent);
 }
+/* level bars (used by the first-visit sound gate): drawn full height and squashed with
+   scaleY from the baseline, so the meter never re-lays out a frame */
 .cine-sound__bars {
   display: inline-flex;
   align-items: flex-end;
@@ -647,18 +779,10 @@ html.menu-open .cine-header {
 }
 .cine-sound__bars i {
   width: 2px;
-  height: 3px;
+  height: 12px;
   background: currentColor;
-  transition: height 0.3s;
-}
-.cine-sound.is-on .cine-sound__bars i {
-  animation: bars 1.1s var(--ease-io) infinite alternate;
-}
-.cine-sound.is-on .cine-sound__bars i:nth-child(1) {
-  background: var(--teal);
-}
-.cine-sound.is-on .cine-sound__bars i:nth-child(4) {
-  background: var(--ember);
+  transform: scaleY(0.25);
+  transform-origin: 50% 100%;
 }
 .cine-sound__bars i:nth-child(2) {
   animation-delay: -0.4s !important;
@@ -671,10 +795,10 @@ html.menu-open .cine-header {
 }
 @keyframes bars {
   from {
-    height: 3px;
+    transform: scaleY(0.25);
   }
   to {
-    height: 12px;
+    transform: scaleY(1);
   }
 }
 .cine-sound__label {
@@ -686,6 +810,89 @@ html.menu-open .cine-header {
 @media (max-width: 520px) {
   .cine-sound__label {
     display: none;
+  }
+}
+.cine-sound__osc {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 14px;
+  overflow: hidden;
+}
+.cine-sound__osc svg {
+  display: block;
+  width: 28px;
+  height: 14px;
+  overflow: hidden;
+}
+.cine-sound__amp {
+  transform-origin: 14px 7px;
+  transform: scaleY(0.06);
+  transition: transform 0.7s var(--ease-out);
+}
+.cine-sound.is-on .cine-sound__amp {
+  transform: scaleY(1);
+}
+.cine-sound__trace {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  animation: osc-run 1.15s linear infinite;
+  animation-play-state: paused;
+}
+.cine-sound__trace--back {
+  stroke-width: 1;
+  opacity: 0.35;
+  animation-duration: 1.9s;
+  animation-direction: reverse;
+}
+.cine-sound.is-on .cine-sound__trace {
+  stroke: var(--teal);
+  animation-play-state: running;
+}
+.cine-sound.is-on .cine-sound__trace--back {
+  stroke: var(--ember);
+  opacity: 0.55;
+}
+/* hovering stirs it a little */
+.cine-sound.is-on:hover .cine-sound__amp {
+  transform: scaleY(1.25);
+}
+.cine-sound:not(.is-on):hover .cine-sound__amp {
+  transform: scaleY(0.3);
+}
+@keyframes osc-run {
+  to {
+    transform: translateX(-14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-sound__trace {
+    animation: none;
+  }
+}
+/* narrow screens: the trace alone, in a hairline ring */
+@media (max-width: 720px) {
+  .cine-sound {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding: 0;
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.3);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  }
+  .cine-sound.is-on {
+    /* = color-mix(teal 45%, transparent), written plain so Safari < 16.2 keeps it */
+    box-shadow: inset 0 0 0 1px rgba(25, 211, 224, 0.45);
+  }
+  .cine-sound__label {
+    display: none;
+  }
+  .cine-sound__osc,
+  .cine-sound__osc svg {
+    width: 22px;
   }
 }
 
@@ -780,7 +987,8 @@ html.menu-open .cine-header {
   font-family: var(--ff-display), sans-serif;
   font-stretch: 125%;
   font-weight: 800;
-  font-size: clamp(2.2rem, 10vw, 5.6rem);
+  /* sized so the longest entry (HİZMETLERİMİZ) fits the width */
+  font-size: clamp(1.9rem, 7.4vw, 5.6rem);
   line-height: 1.02;
   text-transform: uppercase;
   letter-spacing: -0.03em;
@@ -793,6 +1001,11 @@ html.menu-open .cine-header {
 }
 .cine-menu__link:hover .cine-menu__txt {
   color: var(--teal);
+}
+.cine-menu__head,
+.cine-menu__note,
+.cine-menu__go {
+  display: none;
 }
 .cine-menu__foot {
   display: flex;
@@ -1033,42 +1246,32 @@ html.has-cursor * {
 .cine-curtain[data-state="loaded"] {
   pointer-events: all;
 }
-/* one sheet with a graphite lip on its leading edge: both layers travel together, the lip a
-   few percent ahead, so the edge reads as a bevel instead of two separate passes */
+/* One ink panel. It rises from below with a domed top edge that flattens as it lands, holds,
+   then carries on upward with the dome now on its trailing edge. It only ever moves up, and it
+   is on screen for the whole of each move (no off-screen travel, so no dead time and no snap).
+   Between transitions it waits below the screen, hidden, with no transition at all. */
 .cc-sheet {
   position: absolute;
   inset: 0;
-  will-change: clip-path;
-}
-.cc-sheet--back {
-  background: #1b1c20;
-  clip-path: ellipse(160% 124% at 50% 254%);
-}
-.cc-sheet--front {
   background: radial-gradient(120% 80% at 50% 110%, #0e0f12 0%, var(--ink) 62%);
-  clip-path: ellipse(160% 120% at 50% 254%);
+  transform: translate3d(0, 100%, 0);
+  border-radius: 50% 50% 0 0 / 18vh 18vh 0 0;
+  will-change: transform;
 }
 .cine-curtain[data-state="cover"] .cc-sheet,
 .cine-curtain[data-state="loaded"] .cc-sheet {
-  transition: clip-path 0.84s var(--ease-expo);
+  transform: translate3d(0, 0, 0);
+  border-radius: 0;
+  transition:
+    transform 0.78s cubic-bezier(0.76, 0, 0.24, 1),
+    border-radius 0.78s cubic-bezier(0.76, 0, 0.24, 1);
 }
-.cine-curtain[data-state="cover"] .cc-sheet--back,
-.cine-curtain[data-state="loaded"] .cc-sheet--back {
-  clip-path: ellipse(160% 124% at 50% 50%);
-}
-.cine-curtain[data-state="cover"] .cc-sheet--front,
-.cine-curtain[data-state="loaded"] .cc-sheet--front {
-  clip-path: ellipse(160% 120% at 50% 50%);
-}
-/* leaving through the top: now the lip trails on the lower edge */
 .cine-curtain[data-state="reveal"] .cc-sheet {
-  transition: clip-path 0.9s var(--ease-expo);
-}
-.cine-curtain[data-state="reveal"] .cc-sheet--back {
-  clip-path: ellipse(160% 124% at 50% -150%);
-}
-.cine-curtain[data-state="reveal"] .cc-sheet--front {
-  clip-path: ellipse(160% 120% at 50% -154%);
+  transform: translate3d(0, -100%, 0);
+  border-radius: 0 0 50% 50% / 0 0 18vh 18vh;
+  transition:
+    transform 0.86s cubic-bezier(0.76, 0, 0.24, 1),
+    border-radius 0.86s cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 .cc-body {
@@ -1099,11 +1302,13 @@ html.has-cursor * {
   overflow: hidden;
   padding-bottom: 0.06em;
 }
+/* the type only ever moves up: it rises in while covering, rolls out through the top once the
+   page is there, and stays out while the panel leaves. Back below happens with no transition,
+   so a line never travels down across the screen. */
 .cc-roll > span,
 .cc-title > span {
   display: block;
   transform: translateY(110%);
-  transition: transform 0.7s var(--ease-out);
 }
 .cc-title {
   font-family: var(--ff-display), sans-serif;
@@ -1142,7 +1347,7 @@ html.has-cursor * {
 .cine-curtain[data-state="cover"] .cc-roll > span,
 .cine-curtain[data-state="cover"] .cc-title > span {
   transform: none;
-  transition-delay: 0.5s;
+  transition: transform 0.7s var(--ease-out) 0.5s;
 }
 .cine-curtain[data-state="cover"] .cc-title > span {
   transition-delay: 0.46s;
@@ -1160,6 +1365,13 @@ html.has-cursor * {
 .cine-curtain[data-state="loaded"] .cc-title > span {
   transform: translateY(-110%);
   transition: transform 0.42s var(--ease-io);
+}
+.cine-curtain[data-state="reveal"] .cc-roll > span,
+.cine-curtain[data-state="reveal"] .cc-title > span {
+  transform: translateY(-110%);
+}
+.cine-curtain[data-state="reveal"] .cc-line i {
+  transform: scaleX(1);
 }
 .cine-curtain[data-state="reveal"] .cc-body {
   opacity: 0;
@@ -1207,6 +1419,9 @@ body {
   transform: scaleY(var(--k, 1));
   transform-origin: 50% 100%;
   will-change: transform;
+  /* trim the 2% overhang each side back to the page (2 / 104 of this box) for browsers
+     without overflow-x: clip (Safari < 16); vertically nothing is cut */
+  clip-path: inset(-100% calc(100% / 52));
 }
 
 /* shard: layered, uneven folded facets */
@@ -1214,6 +1429,9 @@ body {
   left: 0;
   right: 0;
   height: calc(26vh + 4px);
+  /* the ridges may be drawn wider than the page (phones): cut them at the page edge for
+     browsers without overflow-x: clip (Safari < 16); vertically nothing is cut */
+  clip-path: inset(-100% 0);
 }
 .edge-shard {
   position: absolute;
@@ -1247,6 +1465,12 @@ body {
 }
 .edge-shard__layer--front .edge-shard__shade {
   fill: color-mix(in srgb, var(--e-shade) 60%, transparent);
+}
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .edge-shard__layer--front .edge-shard__shade {
+    fill: var(--e-shade);
+    fill-opacity: 0.6;
+  }
 }
 
 /* =====================================================================
@@ -1624,7 +1848,7 @@ body {
 /* a slow split-light halo breathing around the button */
 .cine-gate__ring {
   position: absolute;
-  inset: -7px;
+  inset: -10px;
   border-radius: inherit;
   padding: 1px;
   background: conic-gradient(from var(--gate-a, 0deg), var(--teal), transparent 30%, transparent 50%, var(--ember), transparent 80%, var(--teal));
@@ -1632,8 +1856,15 @@ body {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   filter: drop-shadow(0 0 8px rgba(25, 211, 224, 0.5));
+  /* rest frame ~7px out from the button (the old inset) */
+  transform: scale(0.98, 0.94);
   animation: gate-spin 5s linear infinite, gate-breathe 2.6s var(--ease-io) infinite alternate;
+  /* the gate stays mounted (hidden by opacity) after it closes: hold the frame, no repaints */
+  animation-play-state: paused;
   pointer-events: none;
+}
+.cine-gate[data-open="true"] .cine-gate__ring {
+  animation-play-state: running;
 }
 @property --gate-a {
   syntax: "<angle>";
@@ -1645,18 +1876,24 @@ body {
     --gate-a: 360deg;
   }
 }
+/* breathes between ~5px and 10px out from the button; scaled, not re-inset, so it stays on
+   the compositor (the button is a fixed-height pill, hence the stronger vertical squash) */
 @keyframes gate-breathe {
   from {
     opacity: 0.45;
-    inset: -5px;
+    transform: scale(0.965, 0.88);
   }
   to {
     opacity: 1;
-    inset: -10px;
+    transform: none;
   }
 }
 .cine-sound__bars.is-live i {
   animation: bars 1.1s var(--ease-io) infinite alternate;
+  animation-play-state: paused;
+}
+.cine-gate[data-open="true"] .cine-sound__bars.is-live i {
+  animation-play-state: running;
 }
 .cine-sound__bars.is-live i:nth-child(1) {
   background: var(--teal);
@@ -1753,6 +1990,30 @@ body {
   gap: 24px;
   margin-top: clamp(18px, 2.6vw, 36px);
 }
+.cine-hero__hint {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(241, 240, 235, 0.38);
+}
+.cine-hero__hint svg {
+  width: 13px;
+  height: 11px;
+  fill: none;
+  stroke: var(--ember);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cine-hero__hint {
+    display: flex;
+  }
+}
 .cine-hero__sub {
   max-width: 46ch;
   margin: 0;
@@ -1807,10 +2068,15 @@ body {
 .cine-scroll {
   transition: opacity 1.2s var(--ease-out) 0.5s, transform 1.2s var(--ease-out) 0.5s;
 }
+.cine-hero__hint {
+  transition: opacity 1.2s var(--ease-out) 0.9s, transform 1.2s var(--ease-out) 0.9s;
+}
 .cine[data-intro="pending"] .cine-hero__top,
 .cine[data-intro="playing"] .cine-hero__top,
 .cine[data-intro="pending"] .cine-hero__sub,
 .cine[data-intro="playing"] .cine-hero__sub,
+.cine[data-intro="pending"] .cine-hero__hint,
+.cine[data-intro="playing"] .cine-hero__hint,
 .cine[data-intro="pending"] .cine-scroll,
 .cine[data-intro="playing"] .cine-scroll {
   opacity: 0;
@@ -1819,8 +2085,9 @@ body {
 .cine[data-intro="done"] .cine-hero__title .split-word__in {
   transform: none;
 }
+/* one pass down and back up: ends on the rest frame, then stops repainting the clipped text */
 .cine[data-intro="done"] .cine-hero__title .split-line--accent .split-word__in {
-  animation: sheen 6s var(--ease-io) 1.4s infinite alternate;
+  animation: sheen 6s var(--ease-io) 1.4s 2 alternate both;
 }
 @keyframes sheen {
   to {
@@ -1977,10 +2244,7 @@ body {
 .svc-row__ghost {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--teal), #ffffff 45%, #ffffff 55%, var(--ember));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--paper);
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.9s var(--ease-out);
 }
@@ -2030,10 +2294,14 @@ body {
   border-radius: 999px;
   color: rgba(241, 240, 235, 0.75);
 }
-.svc-row.is-active .svc-row__offers {
-  max-height: 120px;
-  opacity: 1;
-  padding-bottom: clamp(18px, 2vw, 30px);
+/* hover reveal only where there is a real hover: on touch the offers are always laid out
+   (see below), and this rule would otherwise out-rank that layout and make it jump */
+@media (hover: hover) and (pointer: fine) {
+  .svc-row.is-active .svc-row__offers {
+    max-height: 120px;
+    opacity: 1;
+    padding-bottom: clamp(18px, 2vw, 30px);
+  }
 }
 @media (min-width: 1024px) {
   .svc-row__link {
@@ -2175,7 +2443,7 @@ body {
 }
 .pl-link.is-on .pl-link__line {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 0.8s var(--ease-out) 0.15s;
+  transition: stroke-dashoffset 0.5s var(--ease-out) 0.05s;
 }
 .pl-link__dot {
   opacity: 0;
@@ -2183,13 +2451,17 @@ body {
 }
 .pl-link.is-on .pl-link__dot {
   opacity: 1;
-  transition: opacity 0.4s 0.75s;
+  transition: opacity 0.3s 0.45s;
 }
 .pl-link__halo {
   fill: rgba(25, 211, 224, 0.22);
   stroke: none;
   transform-box: fill-box;
   transform-origin: center;
+  opacity: 0;
+}
+/* pulse only the live node's halo; the others sit at opacity 0 and stay still */
+.pl-link.is-on .pl-link__halo {
   animation: pl-halo 2.4s var(--ease-out) infinite;
 }
 .pl-link__ring {
@@ -2248,10 +2520,10 @@ body {
     0 1px 3px rgba(5, 5, 6, 0.04);
   /* no backdrop blur: the 3D canvas behind changes every frame and would be re-blurred each time */
   opacity: 0;
-  transform: translateY(18px) scale(0.97);
-  filter: blur(10px);
+  transform: translateY(12px) scale(0.98);
+  filter: blur(6px);
   pointer-events: none;
-  transition: opacity 0.35s, transform 0.45s var(--ease-out), filter 0.35s;
+  transition: opacity 0.2s, transform 0.3s var(--ease-out), filter 0.2s;
 }
 .pl-card--l {
   left: clamp(16px, 4vw, 72px);
@@ -2266,7 +2538,8 @@ body {
   transform: none;
   filter: none;
   pointer-events: auto;
-  transition: opacity 0.7s 0.45s, transform 1s var(--ease-out) 0.45s, filter 0.7s 0.45s;
+  /* quick enough to read while scrolling past: the step lands within about half a second */
+  transition: opacity 0.32s 0.08s, transform 0.5s var(--ease-out) 0.08s, filter 0.3s 0.08s;
 }
 /* a band of light crosses the glass as the card lands */
 .pl-card__sheen {
@@ -2278,7 +2551,7 @@ body {
   pointer-events: none;
 }
 .pl-card.is-on .pl-card__sheen {
-  animation: pl-sheen 1.4s var(--ease-out) 0.7s both;
+  animation: pl-sheen 1.1s var(--ease-out) 0.25s both;
 }
 @keyframes pl-sheen {
   to {
@@ -2973,37 +3246,17 @@ li:nth-child(even) .pl-card__meter span.is-on {
 .cine-contact__form .error {
   border-bottom-color: var(--ember) !important;
 }
-.cine-contact__form .btn.btn-primary {
+/* the submit button is the site's pill button (.cine-btn); only the <button> defaults go */
+.cine-contact__submit {
   justify-self: start;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding: 18px 34px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  overflow: hidden;
-  isolation: isolate;
-  box-shadow: none;
-  transition: transform 0.4s var(--ease-out);
+  background: none;
+  font-family: inherit;
+  color: var(--paper);
+  cursor: pointer;
 }
-.cine-contact__form .btn.btn-primary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, var(--teal), #fff 45%, #fff 55%, var(--ember));
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.7s var(--ease-out);
-}
-.cine-contact__form .btn.btn-primary:hover::before {
-  transform: scaleX(1);
+.cine-contact__submit:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }
 .cine-contact__form .form-status {
   min-height: 1.4em;
@@ -3152,6 +3405,7 @@ li:nth-child(even) .pl-card__meter span.is-on {
   margin-top: clamp(28px, 4vw, 64px);
   text-align: center;
   line-height: 0.78;
+  -webkit-user-select: none;
   user-select: none;
   isolation: isolate;
 }
@@ -3198,15 +3452,10 @@ li:nth-child(even) .pl-card__meter span.is-on {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: mark-flow 18s linear infinite;
-}
-@keyframes mark-flow {
-  from {
-    background-position: 0 0, 0 0, 0 0;
-  }
-  to {
-    background-position: 0 0, 0 0, -200vw 0;
-  }
+  /* a still frame (steel highlight left of centre, teal to the right): this CSS fallback sits
+     at the foot of every page, so it does not repaint forever; WebGL takes over when it can */
+  background-position: 0 0, 0 0, 0 0;
+  transition: background-position 2.4s var(--ease-out);
 }
 /* the same word, blurred, breathing teal into ember behind the chrome */
 .cine-footer__glow {
@@ -3220,16 +3469,16 @@ li:nth-child(even) .pl-card__meter span.is-on {
   color: transparent;
   filter: blur(34px) saturate(1.3);
   opacity: 0.55;
-  animation: mark-glow 9s ease-in-out infinite alternate;
+  background-position: 0 0;
+  transition: background-position 2.4s var(--ease-out);
 }
-@keyframes mark-glow {
-  from {
-    background-position: 0 0;
-    opacity: 0.35;
+/* pointer over the word: the band drifts a little, once, instead of flowing for ever */
+@media (hover: hover) and (pointer: fine) {
+  .cine-footer__mark:hover .cine-footer__chrome {
+    background-position: 0 0, 0 0, -16vw 0;
   }
-  to {
-    background-position: -100vw 0;
-    opacity: 0.6;
+  .cine-footer__mark:hover .cine-footer__glow {
+    background-position: -16vw 0;
   }
 }
 .cine-footer__canvas {
@@ -3247,13 +3496,6 @@ li:nth-child(even) .pl-card__meter span.is-on {
 .cine-footer__mark[data-gl="on"] .cine-footer__chrome,
 .cine-footer__mark[data-gl="on"] .cine-footer__glow {
   visibility: hidden;
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cine-footer__chrome,
-  .cine-footer__glow {
-    animation: none;
-  }
 }
 .cine-footer__bar {
   position: relative;
@@ -3301,6 +3543,9 @@ li:nth-child(even) .pl-card__meter span.is-on {
     position: relative;
     height: auto;
     padding-block: 140px;
+  }
+  .cine-manifesto__meta {
+    opacity: 1;
   }
   .mw {
     color: var(--ink);
@@ -3359,7 +3604,7 @@ li:nth-child(even) .pl-card__meter span.is-on {
   transform: none;
 }
 .cine-page[data-intro="done"] .split-line--accent .split-word__in {
-  animation: sheen 6s var(--ease-io) 1.4s infinite alternate;
+  animation: sheen 6s var(--ease-io) 1.4s 2 alternate both;
 }
 
 /* page hero */
@@ -3965,4 +4210,454 @@ li:nth-child(even) .pl-card__meter span.is-on {
 .ph:not(.ph--cover) .ph__foot {
   position: relative;
   z-index: 1;
+}
+
+/* =====================================================================
+   Phones: tighter rhythm, and an editorial treatment for the home lists
+   ===================================================================== */
+
+@media (max-width: 720px) {
+  /* menu, phone: language on top, the five names right under it as tall hairline rows,
+     and the invitation closing the sheet at the bottom */
+  .cine-menu {
+    justify-content: flex-start;
+    padding-top: calc(var(--header-h) + 2vh);
+  }
+  .cine-menu__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    font-family: var(--ff-mono), monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 0.5s var(--ease-out);
+  }
+  .cine-menu[data-open="true"] .cine-menu__head {
+    opacity: 1;
+    transition-delay: 0.25s;
+  }
+  .cine-menu__label {
+    color: rgba(241, 240, 235, 0.4);
+  }
+  .cine-menu__langs {
+    display: flex;
+    gap: 2px;
+    margin-right: -8px;
+  }
+  .cine-menu__lang {
+    position: relative;
+    padding: 10px 8px;
+    font: inherit;
+    letter-spacing: inherit;
+    color: rgba(241, 240, 235, 0.4);
+    transition: color 0.3s;
+  }
+  .cine-menu__lang.is-active {
+    color: var(--paper);
+  }
+  .cine-menu__lang.is-active::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 5px;
+    height: 1px;
+    background: currentColor;
+  }
+
+  .cine-menu__nav {
+    flex: none;
+    border-top: 1px solid rgba(241, 240, 235, 0.14);
+  }
+  .cine-menu__link {
+    position: relative;
+    align-items: flex-start;
+    gap: 0;
+    padding-block: 0.7em 0.5em;
+    border-bottom: 0;
+  }
+  /* each rule draws in from the left after its name has risen */
+  .cine-menu__link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: rgba(241, 240, 235, 0.14);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 0.9s var(--ease-expo);
+  }
+  .cine-menu[data-open="true"] .cine-menu__link::after {
+    transform: none;
+    transition-delay: calc(0.3s + var(--i, 0) * 0.07s);
+  }
+  .cine-menu__txt {
+    order: 0;
+    font-stretch: 100%;
+    font-size: 10vw;
+    line-height: 0.98;
+  }
+  /* the index rides as a superscript after the name */
+  .cine-menu__idx {
+    order: 1;
+    width: auto;
+    margin: 0.2em 0 0 6px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    opacity: 0.45;
+    transition: opacity 0.6s var(--ease-out) calc(0.45s + var(--i, 0) * 0.06s);
+  }
+  .cine-menu__go {
+    display: inline-block;
+    order: 2;
+    align-self: center;
+    margin-left: auto;
+    font-size: 16px;
+    color: rgba(241, 240, 235, 0.3);
+    opacity: 0;
+    transform: translate(-8px, 8px);
+    transition:
+      opacity 0.5s var(--ease-out),
+      transform 0.7s var(--ease-out),
+      color 0.3s;
+  }
+  .cine-menu[data-open="true"] .cine-menu__go {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(0.5s + var(--i, 0) * 0.06s);
+  }
+  .cine-menu__link:active .cine-menu__txt,
+  .cine-menu__link:active .cine-menu__go {
+    color: var(--teal);
+  }
+  /* the page you are on reads as already visited */
+  .cine-menu__link.is-here .cine-menu__txt {
+    color: rgba(241, 240, 235, 0.38);
+  }
+  .cine-menu__link.is-here .cine-menu__idx {
+    color: var(--teal);
+    opacity: 1;
+  }
+
+  .cine-menu__note {
+    display: block;
+    margin-top: auto;
+    padding-top: 28px;
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.9s var(--ease-out);
+  }
+  .cine-menu[data-open="true"] .cine-menu__note {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.6s;
+  }
+  .cine-menu__note .cine-menu__label {
+    font-family: var(--ff-mono), monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .cine-menu__pitch {
+    margin: 10px 0 0;
+    font-family: var(--ff-display), sans-serif;
+    font-weight: 500;
+    font-size: 12vw;
+    line-height: 0.96;
+    letter-spacing: -0.04em;
+    color: var(--paper);
+  }
+  .cine-menu__pitch span {
+    display: block;
+    color: rgba(241, 240, 235, 0.4);
+  }
+  .cine-menu__mail {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding: 14px 0;
+    border-block: 1px solid rgba(241, 240, 235, 0.14);
+    font-family: var(--ff-mono), monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(241, 240, 235, 0.85);
+  }
+  .cine-menu__mail:active {
+    color: var(--teal);
+  }
+  .cine-menu__foot {
+    padding-top: 14px;
+    font-size: 9.5px;
+    opacity: 0.45;
+  }
+  .cine-menu__footmail {
+    display: none;
+  }
+
+  /* manifesto: larger type fills the pinned screen, and the pin is shorter (only when it
+     pins at all: under reduced motion it is a plain block, see the reduced-motion rules) */
+  @media (prefers-reduced-motion: no-preference) {
+    .cine-manifesto {
+      height: 200vh;
+    }
+  }
+  .cine-manifesto__text {
+    max-width: none;
+    font-size: 10.4vw;
+    line-height: 1;
+  }
+
+  /* section edges: the ridges are drawn for a wide screen; on a phone show a broad slice of
+     them, lower, so they read as a fold in the page rather than a row of spikes */
+  .cine-edge {
+    height: calc(9vh + 4px);
+  }
+  .cine-edge--shard {
+    height: calc(11vh + 4px);
+  }
+  .cine-edge--shard .edge-shard {
+    left: -80%;
+    width: 260%;
+    max-width: none;
+  }
+
+  .cine-studio {
+    padding-block: 72px 80px;
+  }
+  .cine-contact {
+    padding-top: 96px;
+  }
+
+  /* services: a quiet spec sheet instead of pills and saturated art */
+  .svc-row__link {
+    padding-block: 22px 18px;
+  }
+  .svc-row__media {
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+    margin-top: 18px;
+    background: var(--ink-3);
+  }
+  .svc-row__offers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 18px;
+    padding-bottom: 26px;
+  }
+  .svc-row__offers li {
+    padding: 11px 0;
+    border: 0;
+    border-top: 1px solid rgba(241, 240, 235, 0.12);
+    border-radius: 0;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    line-height: 1.5;
+    color: rgba(241, 240, 235, 0.62);
+  }
+
+  /* projects: a plate with its caption underneath, not text laid over the picture */
+  .pj-wheel.is-flat .pj-ring {
+    gap: 56px;
+  }
+  .pj-wheel.is-flat .pj-card {
+    height: auto;
+  }
+  .pj-wheel.is-flat .pj-card__link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .pj-wheel.is-flat .pj-card__meta {
+    position: static;
+    order: 0;
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding: 12px 0 14px;
+    border-top: 1px solid rgba(241, 240, 235, 0.18);
+    font-size: 10px;
+    color: rgba(241, 240, 235, 0.55);
+  }
+  .pj-wheel.is-flat .pj-card__media {
+    position: relative;
+    order: 1;
+    z-index: auto;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--ink-3);
+  }
+  .pj-wheel.is-flat .pj-card__media img {
+    transform: none;
+  }
+  .pj-wheel.is-flat .pj-card__shade {
+    display: none;
+  }
+  .pj-wheel.is-flat .pj-card__body {
+    position: static;
+    order: 2;
+    padding-top: 20px;
+  }
+  .pj-wheel.is-flat .pj-card__tag {
+    margin-bottom: 10px;
+    color: rgba(241, 240, 235, 0.5);
+  }
+  .pj-wheel.is-flat .pj-card__title {
+    font-size: 9.4vw;
+  }
+  .pj-wheel.is-flat .pj-card__sum {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 12px;
+    font-size: 0.92rem;
+    color: rgba(241, 240, 235, 0.6);
+  }
+  .pj-status i,
+  .pj-status--live i,
+  .pj-status--mvp i {
+    box-shadow: none;
+  }
+}
+
+/* =====================================================================
+   Windows contrast themes (forced-colors): the browser repaints text and
+   backgrounds in the system palette. Type filled with a clipped gradient
+   would come out invisible, so every effect drops to plain system colours
+   while pictures and the WebGL stages keep their own.
+   ===================================================================== */
+@media (forced-colors: active) {
+  *,
+  *::before,
+  *::after {
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+  img,
+  video,
+  canvas,
+  .cine-hero__poster {
+    forced-color-adjust: none;
+  }
+  .cine-hero__poster {
+    background-image: url("/cine/wolf-albedo.webp") !important;
+  }
+  .cine-btn,
+  .cine-sound,
+  .cine-burger,
+  .cine-menu__lang,
+  .cine-contact__form :is(input, textarea, select) {
+    border: 1px solid ButtonText;
+  }
+  .cine-cursor,
+  .cine-claw {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ language offer */
+/* A small card in the corner, in the visitor's own language; it never covers the header or menu. */
+.cine-langhint {
+  position: fixed;
+  z-index: 780;
+  right: var(--gutter);
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(440px, calc(100vw - 2 * var(--gutter)));
+  padding: 12px 10px 12px 16px;
+  border: 1px solid var(--steel-4);
+  border-radius: 4px;
+  background: var(--ink-2);
+  color: var(--steel-1);
+  font: 400 0.8125rem/1.4 var(--ff-body), system-ui, sans-serif;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.45);
+  animation: cine-langhint-in 0.5s var(--ease-out) both;
+}
+.cine-langhint__line {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.cine-langhint__go {
+  flex: none;
+  padding: 7px 11px;
+  border: 1px solid var(--steel-3);
+  border-radius: 3px;
+  background: none;
+  color: var(--paper);
+  font: 500 0.6875rem/1 var(--ff-mono), ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.cine-langhint__go:hover,
+.cine-langhint__go:focus-visible {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.cine-langhint__x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--steel-2);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.cine-langhint__x:hover,
+.cine-langhint__x:focus-visible {
+  color: var(--paper);
+}
+.cine-langhint :focus-visible {
+  outline: 1px solid var(--teal);
+  outline-offset: 2px;
+}
+@keyframes cine-langhint-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (max-width: 560px) {
+  .cine-langhint {
+    left: var(--gutter);
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .cine-langhint__line {
+    flex-basis: calc(100% - 42px);
+  }
+  .cine-langhint__x {
+    order: 2;
+  }
+  .cine-langhint__go {
+    order: 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-langhint {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .cine-langhint {
+    border-color: CanvasText;
+  }
 }

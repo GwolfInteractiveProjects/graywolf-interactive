@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "qa:build": "NEXT_DIST_DIR=.next-qa next build",
+    "qa": "npm run qa:build && playwright test"
   },
   "dependencies": {
     "animejs": "^4.5.0",
@@ -19,6 +21,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.17.2",
     "@types/react": "^19.1.10",
     "@types/react-dom": "^19.1.7",

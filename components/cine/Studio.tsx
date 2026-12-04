@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import type { Announcement } from "@/lib/content";
 import Edge from "@/components/cine/Edge";
@@ -26,7 +26,7 @@ export default function Studio({ announcements }: { announcements: Announcement[
   const formatDate = (value: string) => {
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return "";
-    return d.toLocaleDateString(lang, { year: "numeric", month: "short", day: "2-digit" });
+    return d.toLocaleDateString(lang, { year: "numeric", month: "short", day: "2-digit", timeZone: "Europe/Istanbul" });
   };
 
   return (

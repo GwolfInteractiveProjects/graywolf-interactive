@@ -28,7 +28,7 @@
 
 /* split titles below the fold rise when their block scrolls in, not at page load */
 .sh [data-reveal]:not(.is-in) .split-word__in {
-  transform: translate3d(0, 108%, 0) rotate(4deg);
+  transform: translate3d(0, 135%, 0) rotate(4deg);
 }
 
 /* shared section label: mono number with a short hairline, like a reference mark */
@@ -1179,5 +1179,16 @@
   .sh-acc__panel,
   .sh-acc__a {
     transition: none;
+  }
+}
+
+/* phones: the hero is only as tall as its content */
+@media (max-width: 720px) {
+  .sh-hero {
+    min-height: 0;
+  }
+  .sh-hero__title {
+    margin-top: 0;
+    padding-top: 44px;
   }
 }

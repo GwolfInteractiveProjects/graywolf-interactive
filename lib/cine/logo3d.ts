@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { INTRO_END, STEP_LEN, isBack, stepAt } from "@/lib/cine/processTimeline";
+import { releaseContext } from "@/lib/cine/gpu";
 
 /**
  * The 3D G-wolf mark for the process section. The mesh is built in Blender from the
@@ -75,7 +76,7 @@ export async function createLogoStage(
   canvas: HTMLCanvasElement,
   opts: { reduced: boolean; onFrame?: () => void; onReady?: () => void },
 ): Promise<LogoStage> {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "default" });
   // phones and tablets: fewer pixels and no MSAA; the chrome still reads sharp at this size
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const maxRatio = Math.min(window.devicePixelRatio, coarse ? 1.25 : 1.5);
@@ -123,10 +124,23 @@ export async function createLogoStage(
   const dust = new THREE.Points(dustGeo, dustMat);
   scene.add(dust);
 
-  const [gltf, tex] = await Promise.all([
-    new GLTFLoader().loadAsync(MODEL_URL),
-    new THREE.TextureLoader().loadAsync(TEX_URL),
-  ]);
+  let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
+  let tex: THREE.Texture;
+  try {
+    [gltf, tex] = await Promise.all([
+      new GLTFLoader().loadAsync(MODEL_URL),
+      new THREE.TextureLoader().loadAsync(TEX_URL),
+    ]);
+  } catch (err) {
+    // model or texture missing: give the context back, the flat mark stays
+    dustGeo.dispose();
+    dustMat.dispose();
+    envRT.dispose();
+    pmrem.dispose();
+    renderer.dispose();
+    releaseContext(renderer, canvas);
+    throw err;
+  }
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -247,7 +261,11 @@ export async function createLogoStage(
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // resizing clears the drawing buffer: draw again now, or the cleared canvas reaches the
+    // screen for a frame (a mobile toolbar sliding in and out did exactly that)
+    if (drawn) renderer.render(scene, camera);
   };
+  let drawn = false;
   resize();
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
@@ -279,6 +297,7 @@ export async function createLogoStage(
   let idleSkip = 0;
   let slowFrames = 0;
   let fastFrames = 0;
+  let ratioAt = 0;
   let lastPointer = { x: 0, y: 0 };
   const motion = { x: 0, y: 0, rx: 0, ry: 0, z: 0 };
 
@@ -381,6 +400,7 @@ export async function createLogoStage(
     }
 
     renderer.render(scene, camera);
+    drawn = true;
     opts.onFrame?.();
 
     // hold the frame rate: step the pixel ratio down when frames run long, back up when easy
@@ -388,16 +408,24 @@ export async function createLogoStage(
       const ms = dt * 1000;
       slowFrames = ms > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
       fastFrames = ms < 13 ? fastFrames + 1 : 0;
-      if (slowFrames > 40 && ratio > 1) {
+      // a change of ratio resizes (and so clears) the canvas: redraw at once, and let a few
+      // seconds pass between changes so busy and calm frames cannot bounce it up and down
+      const now = performance.now();
+      const settle = now - ratioAt > 4000;
+      if (slowFrames > 40 && ratio > 1 && now - ratioAt > 1500) {
         ratio = Math.max(1, ratio - 0.25);
         renderer.setPixelRatio(ratio);
         renderer.setSize(w, h, false);
+        renderer.render(scene, camera);
         slowFrames = 0;
-      } else if (fastFrames > 180 && ratio < maxRatio) {
+        ratioAt = now;
+      } else if (fastFrames > 300 && settle && ratio < maxRatio) {
         ratio = Math.min(maxRatio, ratio + 0.25);
         renderer.setPixelRatio(ratio);
         renderer.setSize(w, h, false);
+        renderer.render(scene, camera);
         fastFrames = 0;
+        ratioAt = now;
       }
     }
     raf = requestAnimationFrame(frame);
@@ -448,6 +476,7 @@ export async function createLogoStage(
       envRT.dispose();
       pmrem.dispose();
       renderer.dispose();
+      releaseContext(renderer, canvas);
     },
   };
 }

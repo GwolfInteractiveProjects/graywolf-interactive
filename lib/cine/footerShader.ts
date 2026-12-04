@@ -22,6 +22,8 @@ uniform float uTime;
 uniform vec2 uMouse;
 uniform float uHover;
 uniform float uReveal;
+/** the word's left and right edge in uv, so the brand colours run across the letters, not the canvas */
+uniform vec2 uSpan;
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -77,23 +79,32 @@ void main() {
   env = mix(env, env * mix(vec3(1.0), teal, 0.5), smoothstep(0.6, 0.75, tint) * 0.35);
   env = mix(env, env * mix(vec3(1.0), ember, 0.5), (1.0 - smoothstep(0.24, 0.38, tint)) * 0.3);
 
+  float wx = clamp((uv.x - uSpan.x) / max(uSpan.y - uSpan.x, 1e-3), 0.0, 1.0);
   // the cursor as a light: specular on the bevel, a rim of the brand colours on the edges
   vec3 L = normalize(vec3((uMouse - uv) * k * 1.4, 0.55));
   float spec = pow(max(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0), 36.0);
   float fres = pow(1.0 - n.z, 1.6);
-  vec3 metal = env * (0.55 + 0.45 * n.z) + spec * (0.25 + 0.45 * uHover) + fres * mix(teal, ember, smoothstep(0.2, 0.8, uv.x)) * 0.28;
+  vec3 metal = env * (0.55 + 0.45 * n.z) + spec * (0.25 + 0.45 * uHover) + fres * mix(teal, ember, smoothstep(0.2, 0.8, wx)) * 0.4;
+  // side lights: teal from the left on the first half of the word, ember from the right on the
+  // second, so both brand sides read whatever the canvas width
+  metal += teal * pow(max(-n.x, 0.0), 1.4) * (1.0 - smoothstep(0.3, 0.7, wx)) * 0.55;
+  metal += ember * pow(max(n.x, 0.0), 1.4) * smoothstep(0.3, 0.7, wx) * 0.5;
   metal += burn * mix(vec3(1.0), ember, 0.6) * 1.2;
 
   // glow and a faint haze around the letters
   float g = texture2D(uGlow, uv).r;
-  vec3 glowCol = mix(teal, ember, smoothstep(0.15, 0.85, uv.x + (fbm(uv * 3.0 + uTime * 0.05) - 0.5) * 0.4));
-  vec3 bg = vec3(0.0196, 0.0196, 0.0235);
-  vec3 col = bg + glowCol * g * (1.0 - mask) * 0.12 * uReveal;
+  vec3 glowCol = mix(teal, ember, smoothstep(0.15, 0.85, wx + (fbm(uv * 3.0 + uTime * 0.05) - 0.5) * 0.4));
+  // the canvas is transparent: the footer shows through, the halo fades out well before any
+  // edge of the canvas so it never ends in a straight line
+  float fade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.68, vUv.y)
+    * smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+  float glowA = clamp(g * (1.0 - mask) * 0.22 * uReveal * fade, 0.0, 1.0);
 
   float a = mask * vis;
-  col = mix(col, metal, a);
-  col += (hash(uv * uRes + fract(uTime) * 61.0) - 0.5) * 0.018;
-  gl_FragColor = vec4(col, 1.0);
+  metal += (hash(uv * uRes + fract(uTime) * 61.0) - 0.5) * 0.018;
+  float outA = a + glowA * (1.0 - a);
+  vec3 col = (metal * a + glowCol * glowA * (1.0 - a)) / max(outA, 1e-4);
+  gl_FragColor = vec4(col, outA);
 }
 `;
 
@@ -150,7 +161,7 @@ function blurred(src: HTMLCanvasElement, radius: number) {
 
 export function createFooterShader(
   canvas: HTMLCanvasElement,
-  opts: { text: string; font: { family: string; size: number }; reduced: boolean },
+  opts: { text: string; font: { family: string; size: number }; reduced: boolean; onLost?: () => void },
 ): FooterShader | null {
   const gl = canvas.getContext("webgl", { antialias: false, premultipliedAlpha: false });
   if (!gl) return null;
@@ -175,6 +186,7 @@ export function createFooterShader(
   const uMouse = u("uMouse");
   const uHover = u("uHover");
   const uReveal = u("uReveal");
+  const uSpan = u("uSpan");
 
   const textures = [gl.createTexture()!, gl.createTexture()!, gl.createTexture()!];
   ["uMask", "uBevel", "uGlow"].forEach((name, i) => gl.uniform1i(u(name), i));
@@ -191,6 +203,7 @@ export function createFooterShader(
 
   let w = 1;
   let h = 1;
+  let kick = () => {};
   const build = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, window.matchMedia("(pointer: coarse)").matches ? 1 : 1.25);
     const r = canvas.getBoundingClientRect();
@@ -231,10 +244,14 @@ export function createFooterShader(
     const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
     ctx.fillStyle = "#fff";
     ctx.fillText(opts.text, w / 2, (h - ink) / 2 + m.actualBoundingBoxAscent);
+    const half = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 2 || m.width / 2;
+    gl.uniform2f(uSpan, Math.max(0, 0.5 - half / w), Math.min(1, 0.5 + half / w));
 
     upload(0, mask);
     upload(1, blurred(mask, Math.max(3, size / 34)));
     upload(2, blurred(mask, Math.max(14, size / 6)));
+    // resizing cleared the canvas; with reduced motion the loop may be asleep
+    kick();
   };
   build();
 
@@ -244,6 +261,7 @@ export function createFooterShader(
   let reveal = opts.reduced ? 1 : 0;
   let revealing = false;
   let visible = false;
+  let lost = false;
   let raf = 0;
   const t0 = performance.now();
 
@@ -252,13 +270,19 @@ export function createFooterShader(
     mouse.tx = (e.clientX - r.left) / r.width;
     mouse.ty = 1 - (e.clientY - r.top) / r.height;
     hoverTarget = mouse.tx >= 0 && mouse.tx <= 1 && mouse.ty >= 0 && mouse.ty <= 1 ? 1 : 0;
+    if (opts.reduced) kick();
   };
   window.addEventListener("pointermove", onMove, { passive: true });
 
   let last = performance.now();
+  kick = () => {
+    if (!visible || raf || lost) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  };
   const frame = (now: number) => {
     raf = 0;
-    if (!visible) return;
+    if (!visible || lost) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const k = 1 - Math.exp(-dt * 6);
@@ -271,6 +295,9 @@ export function createFooterShader(
     gl.uniform1f(uHover, opts.reduced ? 0 : hover);
     gl.uniform1f(uReveal, reveal);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // reduced motion: time and hover are frozen, so once the light has settled every further
+    // frame would be the same picture; sleep until the pointer moves or the size changes
+    if (opts.reduced && Math.abs(mouse.tx - mouse.x) < 0.001 && Math.abs(mouse.ty - mouse.y) < 0.001) return;
     raf = requestAnimationFrame(frame);
   };
 
@@ -300,8 +327,19 @@ export function createFooterShader(
   });
   ro.observe(canvas);
 
+  // GPU reset, iOS backgrounding, too many contexts: stop and hand the stage back to the CSS
+  // wordmark instead of leaving an empty canvas over it
+  const onLost = () => {
+    lost = true;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    opts.onLost?.();
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+
   return {
     dispose() {
+      canvas.removeEventListener("webglcontextlost", onLost);
       cancelAnimationFrame(raf);
       window.clearTimeout(resizeTimer);
       io.disconnect();

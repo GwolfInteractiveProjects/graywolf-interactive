@@ -2,6 +2,7 @@
 export const cineCopy: Record<"tr" | "en" | "de" | "es", Record<string, string>> = {
   tr: {
     "cine.skip": "Geç",
+    "cine.clawHint": "Pençe izi için imleci hızlıca savur",
     "cine.gate.enter": "Sesle gir",
     "cine.gate.mute": "Sessiz devam",
     "cine.loading": "Yükleniyor",
@@ -52,6 +53,7 @@ export const cineCopy: Record<"tr" | "en" | "de" | "es", Record<string, string>>
   },
   en: {
     "cine.skip": "Skip",
+    "cine.clawHint": "Flick the cursor fast to leave a claw mark",
     "cine.gate.enter": "Enter with sound",
     "cine.gate.mute": "Continue muted",
     "cine.loading": "Loading",
@@ -102,6 +104,7 @@ export const cineCopy: Record<"tr" | "en" | "de" | "es", Record<string, string>>
   },
   de: {
     "cine.skip": "Überspringen",
+    "cine.clawHint": "Zeiger schnell ziehen für eine Krallenspur",
     "cine.gate.enter": "Mit Ton eintreten",
     "cine.gate.mute": "Ohne Ton weiter",
     "cine.loading": "Lädt",
@@ -152,6 +155,7 @@ export const cineCopy: Record<"tr" | "en" | "de" | "es", Record<string, string>>
   },
   es: {
     "cine.skip": "Saltar",
+    "cine.clawHint": "Mueve el cursor rápido para dejar un zarpazo",
     "cine.gate.enter": "Entrar con sonido",
     "cine.gate.mute": "Seguir sin sonido",
     "cine.loading": "Cargando",

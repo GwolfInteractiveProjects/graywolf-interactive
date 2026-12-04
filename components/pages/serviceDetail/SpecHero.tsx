@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import SplitLine from "@/components/cine/SplitLine";
 import ServiceIcon from "@/components/ServiceIcon";
 import { useI18n } from "@/components/providers/I18nProvider";

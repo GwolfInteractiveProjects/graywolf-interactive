@@ -127,10 +127,14 @@ export default function Preloader({
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
 
+  // the parent learns about a repeat visit only after mounting: read it live so the loop is not
+  // torn down (and the engraving restarted from 0) when it flips
+  const repeatRef = useRef(repeat);
+  repeatRef.current = repeat;
+
   // one loop while the curtain is up: ease the shown value toward the real one and engrave
   useEffect(() => {
     const start = performance.now();
-    const minMs = repeat ? MIN_MS_REPEAT : MIN_MS;
     let shown = 0;
     let lastPct = -1;
     let raf = 0;
@@ -141,6 +145,7 @@ export default function Preloader({
       const elapsed = now - start;
       const real = elapsed > MAX_MS ? 1 : GROUPS.reduce((s, g) => s + WEIGHT[g] * Math.min(1, p[g]), 0);
       // never ahead of the clock, so even a warm cache gets the whole gesture
+      const minMs = repeatRef.current ? MIN_MS_REPEAT : MIN_MS;
       const target = Math.min(real, Math.min(1, elapsed / minMs));
       shown += (target - shown) * 0.07;
       if (target >= 0.9995 && shown > 0.997) shown = 1;
@@ -175,13 +180,16 @@ export default function Preloader({
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
     };
-  }, [repeat]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- repeat is read through repeatRef
+  }, []);
 
   // while asking, Enter / Space enter with sound and Escape enters quietly
   useEffect(() => {
     if (phase !== "gate") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") leaveRef.current(false);
+      // a focused button (enter / quiet) decides for itself through its own click
+      else if ((e.target as HTMLElement | null)?.closest?.("button")) return;
       else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         leaveRef.current(true);

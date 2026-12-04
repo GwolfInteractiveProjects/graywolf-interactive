@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import SplitLine from "@/components/cine/SplitLine";
 import { markDirty, useScrollFrame } from "@/lib/cine/scroll";
@@ -73,12 +73,19 @@ export default function PdOpening({
       markDirty();
     };
     run();
-    const ro = new ResizeObserver(run);
+    // the fit resizes the very element it watches: refit on the next frame, never inside the
+    // observer callback (Safari reports that as a "ResizeObserver loop" error)
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(run);
+    });
     ro.observe(h);
     let alive = true;
     document.fonts?.ready.then(() => alive && run());
     return () => {
       alive = false;
+      cancelAnimationFrame(frame);
       ro.disconnect();
     };
   }, [title]);

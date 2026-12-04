@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { weakGpu } from "@/lib/cine/gpu";
+import Link from "@/components/LocaleLink";
 import { useI18n } from "@/components/providers/I18nProvider";
 import { scrollToTarget } from "@/lib/cine/scroll";
 import type { FooterShader } from "@/lib/cine/footerShader";
@@ -31,6 +32,8 @@ export default function SiteFooter() {
       ([e]) => {
         if (!e.isIntersecting) return;
         near.disconnect();
+        // no real GPU: the CSS wordmark stays
+        if (weakGpu()) return;
         Promise.all([import("@/lib/cine/footerShader"), document.fonts.ready])
           .then(([{ createFooterShader }]) => {
             if (gone) return;
@@ -39,6 +42,7 @@ export default function SiteFooter() {
               text: "G-WOLF",
               font: { family: cs.fontFamily, size: parseFloat(cs.fontSize) },
               reduced,
+              onLost: () => !gone && setGl(false),
             });
             if (shader) setGl(true);
           })
